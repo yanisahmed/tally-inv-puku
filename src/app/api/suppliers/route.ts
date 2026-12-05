@@ -1,0 +1,65 @@
+import { z } from 'zod';
+
+import { businessDateToUtcStart } from '@/lib/dates';
+import { jsonCreated, jsonOk, withErrorHandling } from '@/server/http/route-handler';
+import { parseBody, parseQuery, requireBusinessContext, resolveBusinessDate } from '@/server/http/route-context';
+import {
+  businessDateSchema,
+  minorAmountSchema,
+  noteSchema,
+  paginationQuerySchema,
+  phoneSchema,
+} from '@/server/validation/schemas';
+import { createSupplier, listSuppliers } from '@/server/services/supplier-service';
+
+const listQuerySchema = paginationQuerySchema.extend({
+  search: z.string().trim().max(120).optional(),
+  outstandingStatus: z.enum(['has_due', 'settled']).optional(),
+  sort: z.enum(['name', 'balance', 'updatedAt']).default('name'),
+});
+
+const createBodySchema = z
+  .object({
+    name: z.string().trim().min(1, 'Supplier name is required.').max(160),
+    phone: phoneSchema,
+    address: z.string().trim().max(240).nullish(),
+    notes: noteSchema,
+    openingBalanceMinor: minorAmountSchema.default(0),
+    businessDate: businessDateSchema.optional(),
+  })
+  .strict();
+
+export const GET = withErrorHandling(async (request: Request) => {
+  const context = await requireBusinessContext(request);
+  const query = parseQuery(request, listQuerySchema);
+
+  const result = await listSuppliers({
+    businessId: context.businessId,
+    page: query.page,
+    limit: query.limit,
+    search: query.search,
+    outstandingStatus: query.outstandingStatus,
+    sort: query.sort,
+  });
+
+  return jsonOk(result, context.requestId);
+});
+
+export const POST = withErrorHandling(async (request: Request) => {
+  const context = await requireBusinessContext(request);
+  const body = await parseBody(request, createBodySchema);
+
+  const supplier = await createSupplier({
+    businessId: context.businessId,
+    createdBy: context.userId,
+    businessDate: businessDateToUtcStart(resolveBusinessDate(body.businessDate)),
+    name: body.name,
+    phone: body.phone,
+    address: body.address ?? null,
+    notes: body.notes ?? null,
+    openingBalanceMinor: body.openingBalanceMinor,
+    requestId: context.requestId,
+  });
+
+  return jsonCreated(supplier, context.requestId);
+});

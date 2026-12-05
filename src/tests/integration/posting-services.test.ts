@@ -1,0 +1,631 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { REPLICA_SET_URI, integrationDatabaseName, isTestDatabaseAvailable } from '../setup';
+
+/**
+ * Service-layer integration tests.
+ *
+ * These drive the real posting services against a replica-set database so the
+ * transaction boundaries, ledger postings and stock projections are exercised
+ * exactly as they are in production.
+ *
+ * The environment is pointed at the throwaway test database before any server
+ * module is imported, because the server env is validated and cached at module
+ * load time.
+ */
+process.env.MONGODB_URI = REPLICA_SET_URI;
+process.env.MONGODB_DB_NAME = integrationDatabaseName;
+process.env.MONGODB_TEST_DB_NAME = integrationDatabaseName;
+
+const available = await isTestDatabaseAvailable();
+const describeIfAvailable = available ? describe : describe.skip;
+
+if (!available) {
+  console.warn(
+    '[integration] No replica-set MongoDB reachable. Set MONGODB_TEST_URI to run the integration suite.',
+  );
+}
+
+const { createSale, cancelSale, returnSaleItems } = await import('@/server/services/sale-service');
+const { createPurchase } = await import('@/server/services/purchase-service');
+const { createPayment } = await import('@/server/services/payment-service');
+const { createProduct } = await import('@/server/services/product-service');
+const { createCustomer } = await import('@/server/services/customer-service');
+const { createSupplier } = await import('@/server/services/supplier-service');
+
+const { ProductModel } = await import('@/server/db/models/product.model');
+const { SaleModel } = await import('@/server/db/models/sale.model');
+const { PaymentModel } = await import('@/server/db/models/payment.model');
+const { CustomerModel } = await import('@/server/db/models/customer.model');
+const { SupplierModel } = await import('@/server/db/models/supplier.model');
+const { StockMovementModel } = await import('@/server/db/models/stock-movement.model');
+const { CustomerLedgerEntryModel } = await import('@/server/db/models/customer-ledger-entry.model');
+const { SupplierLedgerEntryModel } = await import('@/server/db/models/supplier-ledger-entry.model');
+const { BusinessModel } = await import('@/server/db/models/business.model');
+const { BusinessMembershipModel } = await import('@/server/db/models/membership.model');
+const { closeConnection, getConnection } = await import('@/server/db/client');
+const { ObjectId } = await import('mongodb');
+
+describeIfAvailable('posting services', () => {
+  let businessId: string;
+  let userId: string;
+
+  const businessDate = new Date('2025-01-20T00:00:00.000Z');
+  const nextDay = new Date('2025-01-21T00:00:00.000Z');
+
+  beforeAll(async () => {
+    // The first connection is opened here so index creation and the seed
+    // below are not racing the connection handshake.
+    await getConnection();
+
+    const business = await BusinessModel.create({
+      name: 'Rakib General Store',
+      ownerName: 'Rakib Hasan',
+      phone: '01712345678',
+      address: null,
+      logoUrl: null,
+      currency: 'BDT',
+      timezone: 'Asia/Dhaka',
+      settings: {
+        defaultPaymentMethods: [
+          { code: 'cash', label: 'Cash' },
+          { code: 'bank', label: 'Bank' },
+          { code: 'mfs', label: 'Mobile Financial Service' },
+        ],
+        allowSaleDiscounts: true,
+        allowPartialPayments: true,
+        lowStockDefaultThreshold: 5,
+        invoicePrefix: 'INV',
+        businessDayStartsAt: '00:00',
+      },
+      status: 'active',
+    });
+
+    const membership = await BusinessMembershipModel.create({
+      businessId: business._id,
+      userId: new ObjectId(),
+      role: 'owner',
+      status: 'active',
+    });
+
+    businessId = String(business._id);
+    userId = String(membership.userId);
+  }, 60_000);
+
+  beforeEach(async () => {
+    await Promise.all([
+      ProductModel.deleteMany({}),
+      SaleModel.deleteMany({}),
+      PaymentModel.deleteMany({}),
+      CustomerModel.deleteMany({}),
+      SupplierModel.deleteMany({}),
+      StockMovementModel.deleteMany({}),
+      CustomerLedgerEntryModel.deleteMany({}),
+      SupplierLedgerEntryModel.deleteMany({}),
+    ]);
+  });
+
+  afterAll(async () => {
+    await closeConnection().catch(() => undefined);
+  });
+
+  let counter = 0;
+
+  /** A product with a known opening quantity and cost. */
+  async function seedProduct(overrides: Partial<Record<string, unknown>> = {}) {
+    counter += 1;
+
+    return createProduct({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      name: 'Soybean Oil 5L',
+      sku: `OIL-${counter}`,
+      unit: 'piece',
+      purchaseCostMinor: 80_000,
+      sellingPriceMinor: 95_000,
+      openingStock: '20',
+      requestId: 'req-test',
+      ...overrides,
+    });
+  }
+
+  /** A customer with an optional opening receivable. */
+  async function seedCustomer(openingBalanceMinor = 0) {
+    counter += 1;
+
+    return createCustomer({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      name: 'Shahina Begum',
+      phone: `018765432${String(counter).padStart(2, '0')}`,
+      openingBalanceMinor,
+      requestId: 'req-test',
+    });
+  }
+
+  async function seedSupplier(openingBalanceMinor = 0) {
+    counter += 1;
+
+    return createSupplier({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      name: 'Delta Foods Ltd.',
+      phone: `019112233${String(counter).padStart(2, '0')}`,
+      openingBalanceMinor,
+      requestId: 'req-test',
+    });
+  }
+
+  it('posts a cash sale: stock, revenue and cash all move together (T01)', async () => {
+    const product = await seedProduct();
+
+    const sale = await createSale({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      customerId: null,
+      paymentMode: 'cash',
+      paymentMethod: 'cash',
+      paidMinor: 190_000,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitPriceMinor: 95_000, discountMinor: 0 }],
+      idempotencyKey: 'sale-cash-1',
+      requestId: 'req-test',
+    });
+
+    expect(sale.totalMinor).toBe(190_000);
+    expect(sale.receivableMinor).toBe(0);
+    expect(sale.costTotalMinor).toBe(160_000);
+
+    const stored = await ProductModel.findById(product.id).lean();
+    expect(stored?.stockQuantity).toBe(18_000);
+    expect(stored?.inventoryValueMinor).toBe(1_440_000);
+
+    const movements = await StockMovementModel.find({ productId: product.id }).lean();
+    expect(movements).toHaveLength(2); // opening and sale
+
+    const payments = await PaymentModel.find({ sourceType: 'sale_payment' }).lean();
+    expect(payments).toHaveLength(1);
+    expect(payments[0].amountMinor).toBe(190_000);
+  });
+
+  it('posts a credit sale and writes one customer ledger debit (T02)', async () => {
+    const product = await seedProduct();
+    const customer = await seedCustomer();
+
+    await createSale({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      customerId: customer.id,
+      paymentMode: 'credit',
+      paymentMethod: null,
+      paidMinor: 0,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitPriceMinor: 95_000, discountMinor: 0 }],
+      idempotencyKey: 'sale-credit-1',
+      requestId: 'req-test',
+    });
+
+    const stored = await ProductModel.findById(product.id).lean();
+    expect(stored?.stockQuantity).toBe(18_000);
+
+    const entries = await CustomerLedgerEntryModel.find({ customerId: customer.id }).lean();
+    expect(entries).toHaveLength(1);
+    expect(entries[0].direction).toBe('debit');
+    expect(entries[0].amountMinor).toBe(190_000);
+
+    const updated = await CustomerModel.findById(customer.id).lean();
+    expect(updated?.outstandingBalanceMinor).toBe(190_000);
+  });
+
+  it('rejects a credit sale without a customer', async () => {
+    const product = await seedProduct();
+
+    await expect(
+      createSale({
+        businessId,
+        createdBy: userId,
+        businessDate,
+        customerId: null,
+        paymentMode: 'credit',
+        paymentMethod: null,
+        paidMinor: 0,
+        notes: null,
+        lines: [{ productId: product.id, quantity: '1', unitPriceMinor: 95_000, discountMinor: 0 }],
+        idempotencyKey: 'sale-credit-invalid',
+        requestId: 'req-test',
+      }),
+    ).rejects.toThrow(/customer/i);
+
+    expect(await SaleModel.find({}).lean()).toHaveLength(0);
+  });
+
+  it('rejects a sale that would drive stock negative and posts nothing (T17)', async () => {
+    const product = await seedProduct({ openingStock: '3' });
+
+    await expect(
+      createSale({
+        businessId,
+        createdBy: userId,
+        businessDate,
+        customerId: null,
+        paymentMode: 'cash',
+        paymentMethod: 'cash',
+        paidMinor: 475_000,
+        notes: null,
+        lines: [{ productId: product.id, quantity: '5', unitPriceMinor: 95_000, discountMinor: 0 }],
+        idempotencyKey: 'sale-insufficient',
+        requestId: 'req-test',
+      }),
+    ).rejects.toThrow();
+
+    const stored = await ProductModel.findById(product.id).lean();
+    expect(stored?.stockQuantity).toBe(3_000);
+    expect(await SaleModel.find({}).lean()).toHaveLength(0);
+    expect(await PaymentModel.find({}).lean()).toHaveLength(0);
+  });
+
+  it('collects a customer payment and reduces the balance exactly once (T04)', async () => {
+    const customer = await seedCustomer(100_000);
+
+    await createPayment({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      counterpartyType: 'customer',
+      customerId: customer.id,
+      amountMinor: 60_000,
+      method: 'cash',
+      idempotencyKey: 'payment-1',
+      requestId: 'req-test',
+    });
+
+    const updated = await CustomerModel.findById(customer.id).lean();
+    expect(updated?.outstandingBalanceMinor).toBe(40_000);
+
+    const entries = await CustomerLedgerEntryModel.find({ customerId: customer.id }).lean();
+    expect(entries).toHaveLength(2);
+    expect(entries[1].direction).toBe('credit');
+    expect(entries[1].amountMinor).toBe(60_000);
+  });
+
+  it('rejects a customer payment larger than the outstanding balance', async () => {
+    const customer = await seedCustomer(10_000);
+
+    await expect(
+      createPayment({
+        businessId,
+        createdBy: userId,
+        businessDate,
+        counterpartyType: 'customer',
+        customerId: customer.id,
+        amountMinor: 50_000,
+        method: 'cash',
+        idempotencyKey: 'payment-over',
+        requestId: 'req-test',
+      }),
+    ).rejects.toThrow();
+
+    const updated = await CustomerModel.findById(customer.id).lean();
+    expect(updated?.outstandingBalanceMinor).toBe(10_000);
+    expect(await PaymentModel.find({}).lean()).toHaveLength(0);
+  });
+
+  it('posts a purchase: stock, average cost and supplier payable update together (T06, T09)', async () => {
+    const product = await seedProduct({ openingStock: '10' });
+    const supplier = await seedSupplier();
+
+    await createPurchase({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      supplierId: supplier.id,
+      paymentMode: 'credit',
+      paymentMethod: null,
+      paidMinor: 0,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '10', unitCostMinor: 90_000, discountMinor: 0 }],
+      idempotencyKey: 'purchase-1',
+      requestId: 'req-test',
+    });
+
+    const stored = await ProductModel.findById(product.id).lean();
+
+    // Moving average: (10 x 80,000 + 10 x 90,000) / 20 = 85,000
+    expect(stored?.stockQuantity).toBe(20_000);
+    expect(stored?.inventoryValueMinor).toBe(1_700_000);
+    expect(stored?.averageCostMinor).toBe(85_000);
+
+    const updated = await SupplierModel.findById(supplier.id).lean();
+    expect(updated?.outstandingBalanceMinor).toBe(900_000);
+
+    const entries = await SupplierLedgerEntryModel.find({ supplierId: supplier.id }).lean();
+    expect(entries).toHaveLength(1);
+    expect(entries[0].direction).toBe('credit');
+    expect(entries[0].amountMinor).toBe(900_000);
+  });
+
+  it('pays a supplier and reduces the payable without touching stock (T07)', async () => {
+    const product = await seedProduct({ openingStock: '0' });
+    const supplier = await seedSupplier();
+
+    await createPurchase({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      supplierId: supplier.id,
+      paymentMode: 'credit',
+      paymentMethod: null,
+      paidMinor: 0,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '10', unitCostMinor: 50_000, discountMinor: 0 }],
+      idempotencyKey: 'purchase-2',
+      requestId: 'req-test',
+    });
+
+    await createPayment({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      counterpartyType: 'supplier',
+      supplierId: supplier.id,
+      amountMinor: 200_000,
+      method: 'bank',
+      idempotencyKey: 'supplier-payment-1',
+      requestId: 'req-test',
+    });
+
+    const updated = await SupplierModel.findById(supplier.id).lean();
+    expect(updated?.outstandingBalanceMinor).toBe(300_000);
+
+    const stored = await ProductModel.findById(product.id).lean();
+    expect(stored?.stockQuantity).toBe(10_000);
+    expect(stored?.inventoryValueMinor).toBe(500_000);
+  });
+
+  it('cancels a credit sale and reverses stock and the receivable (T12)', async () => {
+    const product = await seedProduct();
+    const customer = await seedCustomer();
+
+    const sale = await createSale({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      customerId: customer.id,
+      paymentMode: 'credit',
+      paymentMethod: null,
+      paidMinor: 0,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitPriceMinor: 95_000, discountMinor: 0 }],
+      idempotencyKey: 'sale-cancel-1',
+      requestId: 'req-test',
+    });
+
+    await cancelSale({
+      businessId,
+      createdBy: userId,
+      saleId: sale.saleId,
+      businessDate: nextDay,
+      reason: 'Entered by mistake',
+      requestId: 'req-test',
+    });
+
+    const stored = await ProductModel.findById(product.id).lean();
+    expect(stored?.stockQuantity).toBe(20_000);
+
+    const updated = await CustomerModel.findById(customer.id).lean();
+    expect(updated?.outstandingBalanceMinor).toBe(0);
+
+    const original = await SaleModel.findById(sale.saleId).lean();
+    expect(original?.status).toBe('cancelled');
+  });
+
+  it('returns sold items and restores stock at the original cost (T11)', async () => {
+    const product = await seedProduct();
+    const customer = await seedCustomer();
+
+    const sale = await createSale({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      customerId: customer.id,
+      paymentMode: 'credit',
+      paymentMethod: null,
+      paidMinor: 0,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '4', unitPriceMinor: 95_000, discountMinor: 0 }],
+      idempotencyKey: 'sale-return-source-1',
+      requestId: 'req-test',
+    });
+
+    await returnSaleItems({
+      businessId,
+      createdBy: userId,
+      saleId: sale.saleId,
+      businessDate: nextDay,
+      reason: 'Damaged item',
+      lines: [{ saleLineId: `${sale.saleId}:0`, quantity: '1' }],
+      idempotencyKey: 'sale-return-1',
+      requestId: 'req-test',
+    });
+
+    const stored = await ProductModel.findById(product.id).lean();
+    expect(stored?.stockQuantity).toBe(17_000);
+
+    const original = await SaleModel.findById(sale.saleId).lean();
+    expect(original?.status).toBe('partially_returned');
+  });
+
+  it('keeps the stock projection equal to the sum of the movement ledger', async () => {
+    const product = await seedProduct();
+    const customer = await seedCustomer();
+
+    await createSale({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      customerId: customer.id,
+      paymentMode: 'partial',
+      paymentMethod: 'cash',
+      paidMinor: 100_000,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitPriceMinor: 95_000, discountMinor: 0 }],
+      idempotencyKey: 'reconcile-sale-1',
+      requestId: 'req-test',
+    });
+
+    await createPurchase({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      supplierId: (await seedSupplier()).id,
+      paymentMode: 'cash',
+      paymentMethod: 'cash',
+      paidMinor: 450_000,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '5', unitCostMinor: 90_000, discountMinor: 0 }],
+      idempotencyKey: 'reconcile-purchase-1',
+      requestId: 'req-test',
+    });
+
+    const stored = await ProductModel.findById(product.id).lean();
+    const movements = await StockMovementModel.find({ productId: product.id }).lean();
+
+    const movementTotal = movements.reduce((total, movement) => total + movement.quantity, 0);
+    expect(stored?.stockQuantity).toBe(movementTotal);
+
+    const movementValue = movements.reduce(
+      (total, movement) => total + movement.valueInMinor - movement.valueOutMinor,
+      0,
+    );
+    expect(stored?.inventoryValueMinor).toBe(movementValue);
+  });
+
+  it('keeps the customer balance equal to the posted customer ledger', async () => {
+    const customer = await seedCustomer(50_000);
+
+    await createPayment({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      counterpartyType: 'customer',
+      customerId: customer.id,
+      amountMinor: 20_000,
+      method: 'cash',
+      idempotencyKey: 'reconcile-payment-1',
+      requestId: 'req-test',
+    });
+
+    const entries = await CustomerLedgerEntryModel.find({ customerId: customer.id }).lean();
+    const ledgerBalance = entries.reduce(
+      (total, entry) => total + (entry.direction === 'debit' ? entry.amountMinor : -entry.amountMinor),
+      0,
+    );
+
+    const stored = await CustomerModel.findById(customer.id).lean();
+    expect(stored?.outstandingBalanceMinor).toBe(ledgerBalance);
+    expect(ledgerBalance).toBe(30_000);
+  });
+
+  it('keeps the supplier payable equal to the posted supplier ledger', async () => {
+    const product = await seedProduct({ openingStock: '0' });
+    const supplier = await seedSupplier();
+
+    await createPurchase({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      supplierId: supplier.id,
+      paymentMode: 'credit',
+      paymentMethod: null,
+      paidMinor: 0,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '10', unitCostMinor: 50_000, discountMinor: 0 }],
+      idempotencyKey: 'reconcile-purchase-2',
+      requestId: 'req-test',
+    });
+
+    await createPayment({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      counterpartyType: 'supplier',
+      supplierId: supplier.id,
+      amountMinor: 200_000,
+      method: 'cash',
+      idempotencyKey: 'reconcile-supplier-payment-1',
+      requestId: 'req-test',
+    });
+
+    const entries = await SupplierLedgerEntryModel.find({ supplierId: supplier.id }).lean();
+    const ledgerBalance = entries.reduce(
+      (total, entry) => total + (entry.direction === 'credit' ? entry.amountMinor : -entry.amountMinor),
+      0,
+    );
+
+    const stored = await SupplierModel.findById(supplier.id).lean();
+    expect(stored?.outstandingBalanceMinor).toBe(ledgerBalance);
+    expect(ledgerBalance).toBe(300_000);
+  });
+
+  it('does not post a second sale when the same idempotency key is replayed', async () => {
+    const product = await seedProduct();
+
+    const input = {
+      businessId,
+      createdBy: userId,
+      businessDate,
+      customerId: null,
+      paymentMode: 'cash' as const,
+      paymentMethod: 'cash',
+      paidMinor: 190_000,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitPriceMinor: 95_000, discountMinor: 0 }],
+      idempotencyKey: 'replay-sale-1',
+      requestId: 'req-test',
+    };
+
+    await createSale(input);
+
+    // The service layer relies on the unique index, so a replay is refused
+    // rather than posting twice. The route layer turns this into a replay of
+    // the original response.
+    await expect(createSale(input)).rejects.toThrow();
+
+    expect(await SaleModel.find({}).lean()).toHaveLength(1);
+    expect(await PaymentModel.find({}).lean()).toHaveLength(1);
+
+    const stored = await ProductModel.findById(product.id).lean();
+    expect(stored?.stockQuantity).toBe(18_000);
+  });
+
+  it('keeps one business from reading another business products', async () => {
+    const product = await seedProduct();
+
+    const otherBusiness = await BusinessModel.create({
+      name: 'Other Store',
+      ownerName: 'Someone Else',
+      phone: '01800000000',
+      currency: 'BDT',
+      timezone: 'Asia/Dhaka',
+      status: 'active',
+    });
+
+    const visible = await ProductModel.find({ businessId: otherBusiness._id }).lean();
+    expect(visible).toHaveLength(0);
+
+    const leaked = await ProductModel.findOne({
+      _id: product.id,
+      businessId: otherBusiness._id,
+    }).lean();
+    expect(leaked).toBeNull();
+
+    // The owning business still sees its own product.
+    const owned = await ProductModel.findById(product.id).lean();
+    expect(owned?.sku).toBe(product.sku);
+  });
+});
