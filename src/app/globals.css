@@ -1,26 +1,162 @@
 @import "tailwindcss";
 
+/**
+ * Design tokens.
+ *
+ * The palette is warm and confident: a deep emerald primary for business and
+ * growth, with distinct accents for revenue, cash, receivables, payables and
+ * profit. Every financial direction also carries a label and an icon so
+ * colour is never the only signal.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --radius: 0.875rem;
+
+  /* Surfaces */
+  --background: #f7f8f7;
+  --foreground: #14201c;
+  --surface: #ffffff;
+  --surface-muted: #f1f4f3;
+  --surface-raised: #ffffff;
+  --border: #e2e8e5;
+  --border-strong: #cbd5d1;
+
+  /* Brand */
+  --primary: #0f766e;
+  --primary-foreground: #ffffff;
+  --primary-soft: #d7f2ec;
+  --primary-strong: #0b5d57;
+
+  /* Semantic financial accents */
+  --success: #047857;
+  --success-soft: #d8f3e6;
+  --destructive: #be123c;
+  --destructive-soft: #ffe1e6;
+  --warning: #b45309;
+  --warning-soft: #fdf0d5;
+  --info: #1d4ed8;
+  --info-soft: #dbeafe;
+
+  /* Directional financial tones */
+  --revenue: #047857;
+  --cash-in: #059669;
+  --money-out: #e11d48;
+  --receivable: #b45309;
+  --payable: #4338ca;
+
+  --muted-foreground: #5b6b66;
+  --ring: #0f766e;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-raised: var(--surface-raised);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-strong: var(--primary-strong);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+
+  --color-revenue: var(--revenue);
+  --color-cash-in: var(--cash-in);
+  --color-money-out: var(--money-out);
+  --color-receivable: var(--receivable);
+  --color-payable: var(--payable);
+
+  --color-muted-foreground: var(--muted-foreground);
+  --color-ring: var(--ring);
+
+  --font-sans: var(--font-app-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-app-mono), ui-monospace, monospace;
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 0.25rem);
+  --radius-sm: calc(var(--radius) - 0.5rem);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    /* Bangla glyphs need more vertical room than Latin text. */
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Financial figures align in columns when the digits are the same width. */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+
+  /* A visible focus ring on every interactive element. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* Primary touch targets stay at least 44px tall. */
+  button,
+  [role="button"],
+  a.touch-target {
+    min-height: 44px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .card-surface {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 1px 2px rgb(20 32 28 / 0.04), 0 8px 24px -12px rgb(20 32 28 / 0.12);
+  }
+
+  .metric-card {
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.6));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Print views keep receipts and statements clean on paper. */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff;
+  }
 }

@@ -13,6 +13,9 @@
 # testing
 /coverage
 
+# local database data (if a replica set is run from the project root)
+/.mongo-data
+
 # next.js
 /.next/
 /out/
