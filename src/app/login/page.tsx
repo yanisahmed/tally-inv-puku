@@ -116,7 +116,7 @@ export default function LoginPage() {
                   href="/register"
                   className="font-medium text-primary-strong underline-offset-4 hover:underline"
                 >
-                  {dictionary.actions.signIn}
+                  {dictionary.actions.signUp}
                 </Link>
               </p>
             </div>

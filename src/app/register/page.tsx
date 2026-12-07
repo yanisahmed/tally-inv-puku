@@ -184,7 +184,7 @@ export default function RegisterPage() {
               </Field>
 
               <Button type="submit" size="lg" disabled={isSubmitting}>
-                {isSubmitting ? dictionary.common.loading : dictionary.actions.save}
+                {isSubmitting ? dictionary.common.loading : dictionary.actions.signUp}
               </Button>
             </form>
 

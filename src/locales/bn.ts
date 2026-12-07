@@ -53,6 +53,7 @@ export const bn: Dictionary = {
     confirmReturn: 'ফেরতের সম্মতি দিন',
     apply: 'প্রয়োগ করুন',
     signIn: 'সাইন ইন',
+    signUp: 'সাইন আপ',
     signOut: 'সাইন আউট',
   },
 
@@ -229,7 +230,7 @@ export const bn: Dictionary = {
     resetPassword: 'নতুন পাসওয়ার্ড ঠিক করুন',
     resetPasswordHint: 'আপনি যে পাসওয়ার্ড ব্যবহার করতে চান সেটি লিখুন।',
     noAccount: 'নতুন? একটি অ্যাকাউন্ট তৈরি করুন',
-    hasAccount: 'আগে থেকেই অ্যাকাউন্ট আছে? সাইন ইন করুন',
+    hasAccount: 'আগে থেকেই অ্যাকাউন্ট আছে?',
     invalidCredentials: 'ইমেইল বা পাসওয়ার্ড সঠিক নয়।',
   },
 };

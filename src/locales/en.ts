@@ -52,6 +52,7 @@ export const en = {
     confirmReturn: 'Confirm return',
     apply: 'Apply',
     signIn: 'Sign In',
+    signUp: 'Sign Up',
     signOut: 'Sign Out',
   },
 
