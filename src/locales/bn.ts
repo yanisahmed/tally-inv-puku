@@ -134,6 +134,19 @@ export const bn: Dictionary = {
     empty: 'বিক্রি ও স্টক লিখতে প্রথম পণ্যটি যোগ করুন।',
   },
 
+  units: {
+    piece: 'পিস',
+    kg: 'কিলোগ্রাম',
+    litre: 'লিটার',
+    box: 'বক্স',
+    bag: 'ব্যাগ',
+    dozen: 'ডজন',
+    gram: 'গ্রাম',
+    millilitre: 'মিলিলিটার',
+    feet: 'ফুট',
+    inch: 'ইঞ্চি',
+  },
+
   payment: {
     title: 'টাকা গ্রহণ',
     amount: 'টাকার পরিমাণ',

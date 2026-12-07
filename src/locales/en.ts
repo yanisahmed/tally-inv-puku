@@ -133,6 +133,19 @@ export const en = {
     empty: 'Add your first product to begin recording sales and stock.',
   },
 
+  units: {
+    piece: 'Piece',
+    kg: 'Kilogram',
+    litre: 'Litre',
+    box: 'Box',
+    bag: 'Bag',
+    dozen: 'Dozen',
+    gram: 'Gram',
+    millilitre: 'Millilitre',
+    feet: 'Feet',
+    inch: 'Inch',
+  },
+
   payment: {
     title: 'Record Payment',
     amount: 'Amount',

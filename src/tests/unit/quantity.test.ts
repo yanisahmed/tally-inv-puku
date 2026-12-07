@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { allowsFraction, formatQuantity, parseQuantity, parseQuantityAllowZero } from '@/lib/quantity';
+import {
+  allowsFraction,
+  combineQuantity,
+  formatQuantity,
+  parseQuantity,
+  parseQuantityAllowZero,
+  subdivisionFor,
+} from '@/lib/quantity';
 
 describe('parseQuantity', () => {
   it('parses an integer quantity', () => {
@@ -65,9 +72,79 @@ describe('allowsFraction', () => {
     expect(allowsFraction('litre')).toBe(true);
   });
 
+  it('allows fractions for length units', () => {
+    expect(allowsFraction('feet')).toBe(true);
+    expect(allowsFraction('inch')).toBe(true);
+  });
+
   it('does not allow fractions for count units', () => {
     expect(allowsFraction('piece')).toBe(false);
     expect(allowsFraction('box')).toBe(false);
     expect(allowsFraction('dozen')).toBe(false);
+  });
+});
+
+describe('subdivisionFor', () => {
+  it('offers gram alongside kilogram', () => {
+    expect(subdivisionFor('kg')).toEqual({ unit: 'gram', perPrimary: 1000, decimals: 0 });
+  });
+
+  it('offers inch alongside feet', () => {
+    expect(subdivisionFor('feet')).toEqual({ unit: 'inch', perPrimary: 12, decimals: 1 });
+  });
+
+  it('offers millilitre alongside litre', () => {
+    expect(subdivisionFor('litre')).toEqual({ unit: 'millilitre', perPrimary: 1000, decimals: 0 });
+  });
+
+  it('offers no smaller unit for a counted unit', () => {
+    expect(subdivisionFor('piece')).toBeNull();
+    expect(subdivisionFor('box')).toBeNull();
+  });
+});
+
+describe('combineQuantity', () => {
+  it('combines kilograms and grams into one kilogram value', () => {
+    expect(combineQuantity('5', '300', subdivisionFor('kg'))).toBe('5.3');
+  });
+
+  it('combines feet and inches into one feet value', () => {
+    expect(combineQuantity('5', '6', subdivisionFor('feet'))).toBe('5.5');
+  });
+
+  it('converts a full inch into a twelfth of a foot', () => {
+    expect(combineQuantity('0', '12', subdivisionFor('feet'))).toBe('1');
+  });
+
+  it('keeps the primary value when the smaller unit is left blank', () => {
+    expect(combineQuantity('5', '', subdivisionFor('kg'))).toBe('5');
+  });
+
+  it('keeps the primary value when the smaller unit is zero', () => {
+    expect(combineQuantity('5', '0', subdivisionFor('kg'))).toBe('5');
+  });
+
+  it('uses the primary value alone when it is filled in', () => {
+    expect(combineQuantity('2.5', '', subdivisionFor('kg'))).toBe('2.5');
+  });
+
+  it('returns an empty string when nothing is entered', () => {
+    expect(combineQuantity('', '', subdivisionFor('kg'))).toBe('');
+  });
+
+  it('returns the primary value when the unit has no smaller unit', () => {
+    expect(combineQuantity('3', '7', subdivisionFor('piece'))).toBe('3');
+  });
+
+  it('rounds to the precision the quantity scale can hold', () => {
+    expect(combineQuantity('1', '1', subdivisionFor('feet'))).toBe('1.083');
+  });
+
+  it('keeps the primary value when the smaller unit is not a number', () => {
+    expect(combineQuantity('5', 'abc', subdivisionFor('kg'))).toBe('5');
+  });
+
+  it('combines grams into litres', () => {
+    expect(combineQuantity('2', '500', subdivisionFor('litre'))).toBe('2.5');
   });
 });

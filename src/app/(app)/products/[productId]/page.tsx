@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { use, useState, type FormEvent } from 'react';
 
 import { LowStockIndicator } from '@/components/shared/financial';
+import { QuantityInput, quantityValue } from '@/components/shared/quantity-input';
 import { Button, Card, Field, Input, Skeleton, Textarea } from '@/components/ui';
 import { useQuery } from '@/hooks/use-query';
 import { ApiRequestError, api, newIdempotencyKey } from '@/lib/api-client';
 import { formatMoney, formatQuantity } from '@/lib/format';
+import { subdivisionFor } from '@/lib/quantity';
 import { useDictionary } from '@/locales/provider';
 
 interface ProductRecord {
@@ -62,6 +64,7 @@ export default function ProductDetailPage({
   const [isAdjusting, setIsAdjusting] = useState(false);
   const [direction, setDirection] = useState<Direction>('in');
   const [quantity, setQuantity] = useState('');
+  const [quantitySub, setQuantitySub] = useState('');
   const [reason, setReason] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -104,7 +107,7 @@ export default function ProductDetailPage({
         `/api/products/${productId}/adjustments`,
         {
           direction,
-          quantity,
+          quantity: quantityValue(quantity, quantitySub, product?.unit ?? ''),
           reason,
           notes: notes || null,
         },
@@ -112,6 +115,7 @@ export default function ProductDetailPage({
       );
       setIsAdjusting(false);
       setQuantity('');
+      setQuantitySub('');
       setReason('');
       setNotes('');
       await refetch();
@@ -222,18 +226,24 @@ export default function ProductDetailPage({
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={dictionary.sale.quantity} htmlFor="adjust-quantity" required>
-                <Input
-                  id="adjust-quantity"
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="0.001"
-                  value={quantity}
-                  onChange={(event) => setQuantity(event.target.value)}
-                  required
-                />
-              </Field>
+              <QuantityInput
+                unit={product?.unit ?? ''}
+                unitLabel={dictionary.units[(product?.unit ?? 'piece') as keyof typeof dictionary.units]}
+                subUnitLabel={
+                  product && subdivisionFor(product.unit)
+                    ? dictionary.units[
+                        subdivisionFor(product.unit)!.unit as keyof typeof dictionary.units
+                      ]
+                    : undefined
+                }
+                id="adjust-quantity"
+                label={dictionary.sale.quantity}
+                value={quantity}
+                subValue={quantitySub}
+                onValueChange={setQuantity}
+                onSubValueChange={setQuantitySub}
+                required
+              />
 
               <Field label={dictionary.sale.reason} htmlFor="adjust-reason" required>
                 <Input

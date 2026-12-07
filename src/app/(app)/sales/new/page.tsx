@@ -3,10 +3,12 @@
 import { useMemo, useState, type FormEvent } from 'react';
 
 import { TransactionTotals } from '@/components/shared/financial';
+import { QuantityInput, quantityValue } from '@/components/shared/quantity-input';
 import { Button, Card, EmptyState, Field, Input, Label, Skeleton } from '@/components/ui';
 import { useQuery } from '@/hooks/use-query';
 import { ApiRequestError, api, newIdempotencyKey } from '@/lib/api-client';
 import { formatMoney } from '@/lib/format';
+import { subdivisionFor } from '@/lib/quantity';
 import { useDictionary } from '@/locales/provider';
 
 interface ProductSummary {
@@ -38,6 +40,8 @@ interface SaleLine {
   name: string;
   unit: string;
   quantity: string;
+  /** The smaller unit of the product, e.g. "gram" for a product in "kg". */
+  quantitySub: string;
   unitPriceMinor: number;
   discountMinor: number;
 }
@@ -97,7 +101,10 @@ export default function NewSalePage() {
     let discountMinor = 0;
 
     for (const line of lines) {
-      const scaled = toScaledQuantity(line.quantity);
+      // The smaller unit is folded into the larger one before pricing, so the
+      // total matches the quantity that is sent to the API.
+      const quantity = quantityValue(line.quantity, line.quantitySub, line.unit);
+      const scaled = toScaledQuantity(quantity);
       subtotalMinor += Math.round((line.unitPriceMinor * scaled) / QUANTITY_SCALE);
       discountMinor += line.discountMinor;
     }
@@ -133,6 +140,7 @@ export default function NewSalePage() {
           name: product.name,
           unit: product.unit,
           quantity: '1',
+          quantitySub: '',
           unitPriceMinor: product.sellingPriceMinor,
           discountMinor: 0,
         },
@@ -178,7 +186,7 @@ export default function NewSalePage() {
           notes: notes || null,
           lines: lines.map((line) => ({
             productId: line.productId,
-            quantity: line.quantity,
+            quantity: quantityValue(line.quantity, line.quantitySub, line.unit),
             unitPriceMinor: line.unitPriceMinor,
             discountMinor: line.discountMinor,
           })),
@@ -299,19 +307,25 @@ export default function NewSalePage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <Field label={dictionary.sale.quantity} htmlFor={`qty-${line.productId}`}>
-                    <Input
-                      id={`qty-${line.productId}`}
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="0.001"
-                      value={line.quantity}
-                      onChange={(event) =>
-                        updateLine(line.productId, { quantity: event.target.value })
-                      }
-                    />
-                  </Field>
+                  <QuantityInput
+                    unit={line.unit}
+                    unitLabel={dictionary.units[line.unit as keyof typeof dictionary.units]}
+                    subUnitLabel={
+                      subdivisionFor(line.unit)
+                        ? dictionary.units[
+                            subdivisionFor(line.unit)!.unit as keyof typeof dictionary.units
+                          ]
+                        : undefined
+                    }
+                    id={`qty-${line.productId}`}
+                    label={dictionary.sale.quantity}
+                    value={line.quantity}
+                    subValue={line.quantitySub}
+                    onValueChange={(value) => updateLine(line.productId, { quantity: value })}
+                    onSubValueChange={(value) =>
+                      updateLine(line.productId, { quantitySub: value })
+                    }
+                  />
 
                   <Field label={dictionary.sale.discount} htmlFor={`disc-${line.productId}`}>
                     <Input

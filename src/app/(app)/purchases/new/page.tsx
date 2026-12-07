@@ -4,10 +4,12 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState, type FormEvent } from 'react';
 
 import { TransactionTotals } from '@/components/shared/financial';
+import { QuantityInput, quantityValue } from '@/components/shared/quantity-input';
 import { Button, Card, EmptyState, Field, Input, Label, Skeleton } from '@/components/ui';
 import { useQuery } from '@/hooks/use-query';
 import { ApiRequestError, api, newIdempotencyKey } from '@/lib/api-client';
 import { formatMoney } from '@/lib/format';
+import { subdivisionFor } from '@/lib/quantity';
 import { useDictionary } from '@/locales/provider';
 
 interface ProductSummary {
@@ -39,6 +41,8 @@ interface PurchaseLine {
   name: string;
   unit: string;
   quantity: string;
+  /** The smaller unit of the product, e.g. "gram" for a product in "kg". */
+  quantitySub: string;
   unitCostMinor: number;
 }
 
@@ -95,7 +99,7 @@ export default function NewPurchasePage() {
     let totalMinor = 0;
 
     for (const line of lines) {
-      const scaled = toScaledQuantity(line.quantity);
+      const scaled = toScaledQuantity(quantityValue(line.quantity, line.quantitySub, line.unit));
       totalMinor += Math.round((line.unitCostMinor * scaled) / QUANTITY_SCALE);
     }
 
@@ -121,6 +125,7 @@ export default function NewPurchasePage() {
           name: product.name,
           unit: product.unit,
           quantity: '1',
+          quantitySub: '',
           unitCostMinor: product.purchaseCostMinor,
         },
       ];
@@ -165,7 +170,7 @@ export default function NewPurchasePage() {
           notes: notes || null,
           lines: lines.map((line) => ({
             productId: line.productId,
-            quantity: line.quantity,
+            quantity: quantityValue(line.quantity, line.quantitySub, line.unit),
             unitCostMinor: line.unitCostMinor,
             discountMinor: 0,
           })),
@@ -282,19 +287,25 @@ export default function NewPurchasePage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <Field label={dictionary.sale.quantity} htmlFor={`qty-${line.productId}`}>
-                    <Input
-                      id={`qty-${line.productId}`}
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="0.001"
-                      value={line.quantity}
-                      onChange={(event) =>
-                        updateLine(line.productId, { quantity: event.target.value })
-                      }
-                    />
-                  </Field>
+                  <QuantityInput
+                    unit={line.unit}
+                    unitLabel={dictionary.units[line.unit as keyof typeof dictionary.units]}
+                    subUnitLabel={
+                      subdivisionFor(line.unit)
+                        ? dictionary.units[
+                            subdivisionFor(line.unit)!.unit as keyof typeof dictionary.units
+                          ]
+                        : undefined
+                    }
+                    id={`qty-${line.productId}`}
+                    label={dictionary.sale.quantity}
+                    value={line.quantity}
+                    subValue={line.quantitySub}
+                    onValueChange={(value) => updateLine(line.productId, { quantity: value })}
+                    onSubValueChange={(value) =>
+                      updateLine(line.productId, { quantitySub: value })
+                    }
+                  />
 
                   <Field label={dictionary.purchase.unitCost} htmlFor={`cost-${line.productId}`}>
                     <Input

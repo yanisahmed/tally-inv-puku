@@ -76,6 +76,8 @@ export const productUnitSchema = z.enum([
   'dozen',
   'gram',
   'millilitre',
+  'feet',
+  'inch',
 ]);
 
 /**

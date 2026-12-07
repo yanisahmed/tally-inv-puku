@@ -2,20 +2,11 @@
 
 import { useState, type FormEvent } from 'react';
 
+import { QuantityInput, quantityValue } from '@/components/shared/quantity-input';
 import { Button, Card, Field, Input } from '@/components/ui';
 import { ApiRequestError, api, newIdempotencyKey } from '@/lib/api-client';
+import { PRODUCT_UNITS, subdivisionFor } from '@/lib/quantity';
 import { useDictionary } from '@/locales/provider';
-
-const PRODUCT_UNITS = [
-  { code: 'piece', label: 'Piece' },
-  { code: 'kg', label: 'Kilogram' },
-  { code: 'litre', label: 'Litre' },
-  { code: 'box', label: 'Box' },
-  { code: 'bag', label: 'Bag' },
-  { code: 'dozen', label: 'Dozen' },
-  { code: 'gram', label: 'Gram' },
-  { code: 'millilitre', label: 'Millilitre' },
-];
 
 /** Product creation form. */
 export default function NewProductPage() {
@@ -29,7 +20,9 @@ export default function NewProductPage() {
     purchaseCost: '',
     sellingPrice: '',
     openingStock: '',
+    openingStockSub: '',
     lowStockThreshold: '',
+    lowStockThresholdSub: '',
   });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -40,6 +33,12 @@ export default function NewProductPage() {
     setForm((current) => ({ ...current, [field]: value }));
   }
 
+  // A unit such as "kg" or "feet" is entered together with its smaller unit.
+  const subdivision = subdivisionFor(form.unit);
+  const subUnitLabel = subdivision
+    ? dictionary.units[subdivision.unit as keyof typeof dictionary.units]
+    : undefined;
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFieldErrors({});
@@ -47,6 +46,15 @@ export default function NewProductPage() {
     setIsSubmitting(true);
 
     try {
+      // The smaller unit is folded into the larger one, so "5 kg 300 g" is
+      // sent as "5.3" with the unit "kg".
+      const openingStock = quantityValue(form.openingStock, form.openingStockSub, form.unit);
+      const lowStockThreshold = quantityValue(
+        form.lowStockThreshold,
+        form.lowStockThresholdSub,
+        form.unit,
+      );
+
       await api.post(
         '/api/products',
         {
@@ -57,9 +65,9 @@ export default function NewProductPage() {
           // The client parses the decimal amount into integer poisha.
           purchaseCostMinor: Math.round(Number.parseFloat(form.purchaseCost || '0') * 100),
           sellingPriceMinor: Math.round(Number.parseFloat(form.sellingPrice || '0') * 100),
-          openingStock: form.openingStock || null,
-          lowStockThreshold: form.lowStockThreshold
-            ? Number.parseFloat(form.lowStockThreshold)
+          openingStock: openingStock || null,
+          lowStockThreshold: lowStockThreshold
+            ? Number.parseFloat(lowStockThreshold)
             : undefined,
         },
         { idempotencyKey: newIdempotencyKey() },
@@ -146,8 +154,8 @@ export default function NewProductPage() {
             className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm"
           >
             {PRODUCT_UNITS.map((unit) => (
-              <option key={unit.code} value={unit.code}>
-                {unit.label}
+              <option key={unit} value={unit}>
+                {dictionary.units[unit]}
               </option>
             ))}
           </select>
@@ -192,37 +200,31 @@ export default function NewProductPage() {
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <Field
+          <QuantityInput
+            unit={form.unit}
+            unitLabel={dictionary.units[form.unit as keyof typeof dictionary.units]}
+            subUnitLabel={subUnitLabel}
+            id="openingStock"
             label={dictionary.product.openingStock}
-            htmlFor="openingStock"
+            value={form.openingStock}
+            subValue={form.openingStockSub}
+            onValueChange={(value) => update('openingStock', value)}
+            onSubValueChange={(value) => update('openingStockSub', value)}
             error={fieldErrors.openingStock?.[0]}
-          >
-            <Input
-              id="openingStock"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.001"
-              value={form.openingStock}
-              onChange={(event) => update('openingStock', event.target.value)}
-            />
-          </Field>
+          />
 
-          <Field
+          <QuantityInput
+            unit={form.unit}
+            unitLabel={dictionary.units[form.unit as keyof typeof dictionary.units]}
+            subUnitLabel={subUnitLabel}
+            id="lowStockThreshold"
             label={dictionary.product.lowStockThreshold}
-            htmlFor="lowStockThreshold"
+            value={form.lowStockThreshold}
+            subValue={form.lowStockThresholdSub}
+            onValueChange={(value) => update('lowStockThreshold', value)}
+            onSubValueChange={(value) => update('lowStockThresholdSub', value)}
             error={fieldErrors.lowStockThreshold?.[0]}
-          >
-            <Input
-              id="lowStockThreshold"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.001"
-              value={form.lowStockThreshold}
-              onChange={(event) => update('lowStockThreshold', event.target.value)}
-            />
-          </Field>
+          />
         </div>
 
         <Button type="submit" size="lg" disabled={isSubmitting}>

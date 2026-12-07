@@ -8,7 +8,7 @@ export const QUANTITY_SCALE = 1000;
 export const QUANTITY_DECIMALS = 3;
 
 /** Units that allow fractional quantities. */
-export const FRACTIONAL_UNITS = ['kg', 'litre', 'gram', 'millilitre'] as const;
+export const FRACTIONAL_UNITS = ['kg', 'litre', 'gram', 'millilitre', 'feet', 'inch'] as const;
 
 export type ProductUnit =
   | 'piece'
@@ -18,7 +18,9 @@ export type ProductUnit =
   | 'bag'
   | 'dozen'
   | 'gram'
-  | 'millilitre';
+  | 'millilitre'
+  | 'feet'
+  | 'inch';
 
 export const PRODUCT_UNITS: ProductUnit[] = [
   'piece',
@@ -29,7 +31,41 @@ export const PRODUCT_UNITS: ProductUnit[] = [
   'dozen',
   'gram',
   'millilitre',
+  'feet',
+  'inch',
 ];
+
+/**
+ * A unit that a larger unit can be broken into.
+ *
+ * A merchant may enter stock as "5 kg 300 g", so the smaller unit is offered
+ * alongside the larger one and the two are combined into a single quantity in
+ * the larger unit before it is stored.
+ */
+export interface UnitSubdivision {
+  /** The smaller unit. */
+  unit: ProductUnit;
+  /** How many of the smaller unit make one of the larger unit. */
+  perPrimary: number;
+  /** How many decimal places the smaller unit is entered in. */
+  decimals: number;
+}
+
+/**
+ * The units that have a smaller unit, keyed by the larger unit.
+ *
+ * `feet` is offered with `inch` the same way `kg` is offered with `gram`.
+ */
+export const UNIT_SUBDIVISIONS: Partial<Record<ProductUnit, UnitSubdivision>> = {
+  kg: { unit: 'gram', perPrimary: 1000, decimals: 0 },
+  litre: { unit: 'millilitre', perPrimary: 1000, decimals: 0 },
+  feet: { unit: 'inch', perPrimary: 12, decimals: 1 },
+};
+
+/** The smaller unit offered with the given unit, if any. */
+export function subdivisionFor(unit: string): UnitSubdivision | null {
+  return UNIT_SUBDIVISIONS[unit as ProductUnit] ?? null;
+}
 
 /** True when the unit permits a fractional quantity. */
 export function allowsFraction(unit: string): boolean {
@@ -104,4 +140,40 @@ export function addQuantity(left: number, right: number): number {
 /** Subtract two scaled quantities. */
 export function subtractQuantity(left: number, right: number): number {
   return left - right;
+}
+
+/**
+ * Combine a primary quantity with its smaller unit into one decimal string in
+ * the primary unit.
+ *
+ * "5 kg 300 g" becomes "5.3" and "5 feet 6 inch" becomes "5.5". The result is
+ * a plain decimal string so it can be sent to the API unchanged.
+ *
+ * Returns an empty string when neither part is filled in, so the caller can
+ * treat it as "not entered".
+ */
+export function combineQuantity(primary: string, sub?: string, subdivision?: UnitSubdivision | null): string {
+  const primaryRaw = primary.trim();
+  const subRaw = (sub ?? '').trim();
+
+  if (primaryRaw === '' && subRaw === '') {
+    return '';
+  }
+
+  const primaryValue = primaryRaw === '' ? 0 : Number.parseFloat(primaryRaw);
+  const subValue = subRaw === '' ? 0 : Number.parseFloat(subRaw);
+
+  if (!Number.isFinite(primaryValue) || !Number.isFinite(subValue)) {
+    return primaryRaw;
+  }
+
+  if (!subdivision) {
+    return primaryRaw;
+  }
+
+  // The smaller unit is converted into the primary unit and rounded to the
+  // precision the quantity scale can hold.
+  const combined = primaryValue + subValue / subdivision.perPrimary;
+
+  return String(Number(combined.toFixed(QUANTITY_DECIMALS)));
 }
