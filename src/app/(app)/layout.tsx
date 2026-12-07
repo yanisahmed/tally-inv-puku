@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { Suspense } from 'react';
 
 import { AppShell } from '@/components/layout/app-shell';
 import { BusinessMembershipModel } from '@/server/db/models/membership.model';
@@ -11,8 +12,12 @@ import { readSessionToken } from '@/server/auth/session-cookie';
  *
  * The business context is resolved from the session and the membership, so a
  * user can never reach another business's screens.
+ *
+ * The session lookup reads the current time to check whether the session has
+ * expired, and the current time is not a value that can be prerendered. It is
+ * therefore resolved inside a Suspense boundary so it is rendered per request.
  */
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
+async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
   const token = await readSessionToken();
 
   if (!token) {
@@ -40,5 +45,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <AppShell businessName={business?.name ?? 'Business'} userName={user.name}>
       {children}
     </AppShell>
+  );
+}
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<div className="min-h-screen" />}>
+      <AuthenticatedShell>{children}</AuthenticatedShell>
+    </Suspense>
   );
 }

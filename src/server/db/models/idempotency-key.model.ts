@@ -15,7 +15,9 @@ const idempotencyKeySchema = new Schema(
     key: { type: String, required: true },
     requestHash: { type: String, required: true },
     responseStatus: { type: Number, required: true },
-    responseBody: { type: Schema.Types.Mixed, required: true },
+    // A reserved key has no response yet, so the body stays null until the
+    // request completes.
+    responseBody: { type: Schema.Types.Mixed, default: null },
     lockedAt: { type: Date, default: null },
     expiresAt: { type: Date, required: true },
   },
