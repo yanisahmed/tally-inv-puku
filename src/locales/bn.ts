@@ -19,6 +19,7 @@ export const bn: Dictionary = {
     dashboard: 'ড্যাশবোর্ড',
     purchases: 'ক্রয়',
     products: 'পণ্য',
+    categories: 'ক্যাটাগরি',
     customers: 'ক্রেতা',
     suppliers: 'সরবরাহকারী',
     payments: 'পরিশোধ',
@@ -36,6 +37,7 @@ export const bn: Dictionary = {
     addProduct: 'পণ্য যোগ করুন',
     addCustomer: 'ক্রেতা যোগ করুন',
     addSupplier: 'সরবরাহকারী যোগ করুন',
+    addCategory: 'ক্যাটাগরি যোগ করুন',
     save: 'সংরক্ষণ',
     cancel: 'বাতিল',
     adjustStock: 'স্টক সংশোধন',
@@ -159,6 +161,24 @@ export const bn: Dictionary = {
     archiveConfirm: 'ক্রেতা আর্কাইভ করুন',
     restoreHint: 'এই ক্রেতা আর্কাইভ করা আছে। নতুন বিক্রি বা পরিশোধ লিখতে ফিরিয়ে আনুন।',
     restoreCustomer: 'ক্রেতা ফিরিয়ে আনুন',
+  },
+
+  category: {
+    title: 'ক্যাটাগরি',
+    name: 'ক্যাটাগরির নাম',
+    noCategory: 'কোনো ক্যাটাগরি নেই',
+    hint: 'পণ্যগুলো সহজে খুঁজতে ক্যাটাগরি অনুযায়ী ভাগ করুন।',
+    empty: 'পণ্যগুলো ভাগ করতে প্রথম ক্যাটাগরি যোগ করুন।',
+    productCount: 'পণ্য',
+    archived: 'আর্কাইভ',
+    newTitle: 'নতুন ক্যাটাগরি',
+    newHint: 'একটি ক্যাটাগরি সম্পর্কিত পণ্যগুলোকে একত্রে রাখে, যেমন মুদিখানা বা ইলেকট্রনিক্স।',
+    editTitle: 'ক্যাটাগরি সম্পাদনা',
+    editHint: 'ক্যাটাগরির নাম বদলালে এটি ব্যবহার করা সব পণ্য অক্ষত থাকে।',
+    archiveTitle: 'ক্যাটাগরি আর্কাইভ করুন',
+    archiveWarning:
+      'আর্কাইভ করলে ক্যাটাগরিটি তালিকা থেকে লুপাবে। এটি ব্যবহার করা পণ্যগুলোর তথ্য থাকবে, এবং পরে ফিরিয়ে আনা যাবে।',
+    archiveConfirm: 'ক্যাটাগরি আর্কাইভ করুন',
   },
 
   supplier: {

@@ -18,6 +18,7 @@ export const en = {
     dashboard: 'Dashboard',
     purchases: 'Purchases',
     products: 'Products',
+    categories: 'Categories',
     customers: 'Customers',
     suppliers: 'Suppliers',
     payments: 'Payments',
@@ -35,6 +36,7 @@ export const en = {
     addProduct: 'Add Product',
     addCustomer: 'Add Customer',
     addSupplier: 'Add Supplier',
+    addCategory: 'Add Category',
     save: 'Save',
     cancel: 'Cancel',
     adjustStock: 'Adjust Stock',
@@ -158,6 +160,24 @@ export const en = {
     archiveConfirm: 'Archive customer',
     restoreHint: 'This customer is archived. Restore them to record new sales or payments.',
     restoreCustomer: 'Restore customer',
+  },
+
+  category: {
+    title: 'Categories',
+    name: 'Category name',
+    noCategory: 'No category',
+    hint: 'Group your products so they are easier to find.',
+    empty: 'Add your first category to group your products.',
+    productCount: 'Products',
+    archived: 'Archived',
+    newTitle: 'New category',
+    newHint: 'A category groups related products, such as Grocery or Electronics.',
+    editTitle: 'Edit category',
+    editHint: 'Renaming a category keeps every product that uses it.',
+    archiveTitle: 'Archive category',
+    archiveWarning:
+      'Archiving hides this category from the picker. Products that use it keep it, and the category can be restored later.',
+    archiveConfirm: 'Archive category',
   },
 
   supplier: {

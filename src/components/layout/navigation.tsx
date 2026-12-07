@@ -11,33 +11,52 @@ import { useDictionary } from '@/locales/provider';
  *
  * The desktop sidebar carries the full destination list; the mobile bottom bar
  * carries the five most frequent ones so a thumb can reach them.
+ *
+ * "Products" is a group: it holds the product list and the category list, so a
+ * merchant can move between them without going back to the sidebar.
  */
 
 interface NavItem {
   href: string;
-  labelKey: string;
+  label: string;
   icon: string;
 }
 
-const DESKTOP_NAV: NavItem[] = [
-  { href: '/dashboard', labelKey: 'nav.dashboard', icon: '◧' },
-  { href: '/sales', labelKey: 'nav.sales', icon: '↗' },
-  { href: '/purchases', labelKey: 'nav.purchases', icon: '↙' },
-  { href: '/products', labelKey: 'nav.products', icon: '▣' },
-  { href: '/customers', labelKey: 'nav.customers', icon: '☺' },
-  { href: '/suppliers', labelKey: 'nav.suppliers', icon: '⛟' },
-  { href: '/payments', labelKey: 'nav.payments', icon: '⇄' },
-  { href: '/expenses', labelKey: 'nav.expenses', icon: '₮' },
-  { href: '/reports', labelKey: 'nav.reports', icon: '▤' },
-  { href: '/settings', labelKey: 'nav.settings', icon: '⚙' },
+/** A group of related destinations shown under one heading. */
+interface NavGroup {
+  href: string;
+  label: string;
+  icon: string;
+  children: { href: string; label: string }[];
+}
+
+const DESKTOP_NAV: (NavItem | NavGroup)[] = [
+  { href: '/dashboard', label: 'dashboard', icon: '◧' },
+  { href: '/sales', label: 'sales', icon: '↗' },
+  { href: '/purchases', label: 'purchases', icon: '↙' },
+  {
+    href: '/products',
+    label: 'products',
+    icon: '▣',
+    children: [
+      { href: '/products', label: 'products' },
+      { href: '/categories', label: 'categories' },
+    ],
+  },
+  { href: '/customers', label: 'customers', icon: '☺' },
+  { href: '/suppliers', label: 'suppliers', icon: '⛟' },
+  { href: '/payments', label: 'payments', icon: '⇄' },
+  { href: '/expenses', label: 'expenses', icon: '₮' },
+  { href: '/reports', label: 'reports', icon: '▤' },
+  { href: '/settings', label: 'settings', icon: '⚙' },
 ];
 
 const MOBILE_NAV: NavItem[] = [
-  { href: '/dashboard', labelKey: 'nav.home', icon: '◧' },
-  { href: '/sales', labelKey: 'nav.sales', icon: '↗' },
-  { href: '/products', labelKey: 'nav.stock', icon: '▣' },
-  { href: '/customers', labelKey: 'nav.people', icon: '☺' },
-  { href: '/more', labelKey: 'nav.more', icon: '⋯' },
+  { href: '/dashboard', label: 'home', icon: '◧' },
+  { href: '/sales', label: 'sales', icon: '↗' },
+  { href: '/products', label: 'stock', icon: '▣' },
+  { href: '/customers', label: 'people', icon: '☺' },
+  { href: '/more', label: 'more', icon: '⋯' },
 ];
 
 function isActive(pathname: string, href: string): boolean {
@@ -48,6 +67,10 @@ function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+function isGroup(item: NavItem | NavGroup): item is NavGroup {
+  return 'children' in item;
+}
+
 export function SidebarNav() {
   const pathname = usePathname();
   const dictionary = useDictionary();
@@ -55,6 +78,44 @@ export function SidebarNav() {
   return (
     <nav aria-label="Main" className="flex flex-col gap-1">
       {DESKTOP_NAV.map((item) => {
+        if (isGroup(item)) {
+          return (
+            <div key={item.href} className="flex flex-col">
+              <span
+                aria-hidden="true"
+                className="flex items-center gap-3 px-3 py-2 text-sm font-semibold text-foreground"
+              >
+                <span className="w-5 text-center text-base">{item.icon}</span>
+                <span>{dictionary.nav[item.label as keyof typeof dictionary.nav]}</span>
+              </span>
+
+              <ul className="mb-1 ml-4 flex flex-col gap-0.5 border-l border-border pl-3">
+                {item.children.map((child) => {
+                  const active = isActive(pathname, child.href);
+
+                  return (
+                    <li key={child.href}>
+                      <Link
+                        href={child.href}
+                        aria-current={active ? 'page' : undefined}
+                        className={cn(
+                          'flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                          active
+                            ? 'bg-primary-soft text-primary-strong'
+                            : 'text-muted-foreground hover:bg-surface-muted hover:text-foreground',
+                        )}
+                      >
+                        {dictionary.nav[child.label as keyof typeof dictionary.nav]}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        }
+
         const active = isActive(pathname, item.href);
 
         return (
@@ -73,7 +134,7 @@ export function SidebarNav() {
             <span aria-hidden="true" className="w-5 text-center text-base">
               {item.icon}
             </span>
-            <span>{dictionary.nav[item.labelKey.split('.')[1] as keyof typeof dictionary.nav]}</span>
+            <span>{dictionary.nav[item.label as keyof typeof dictionary.nav]}</span>
           </Link>
         );
       })}
@@ -93,7 +154,7 @@ export function BottomNav() {
       <ul className="flex items-stretch justify-between">
         {MOBILE_NAV.map((item) => {
           const active = isActive(pathname, item.href);
-          const label = dictionary.nav[item.labelKey.split('.')[1] as keyof typeof dictionary.nav];
+          const label = dictionary.nav[item.label as keyof typeof dictionary.nav];
 
           return (
             <li key={item.href} className="flex-1">
