@@ -21,6 +21,7 @@ interface ProductDetailResponse {
     name: string;
     sku: string;
     barcode: string | null;
+    categoryId: { _id: unknown; name: string } | null;
     unit: string;
     purchaseCostMinor: number;
     sellingPriceMinor: number;
@@ -82,6 +83,7 @@ export default function EditProductPage({
         name: product.name,
         sku: product.sku,
         barcode: product.barcode,
+        categoryId: product.categoryId ? String(product.categoryId._id) : null,
         unit: product.unit,
         purchaseCostMinor: product.purchaseCostMinor,
         sellingPriceMinor: product.sellingPriceMinor,

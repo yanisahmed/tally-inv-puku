@@ -47,6 +47,27 @@ export interface ProductSummary {
   category: { id: string; name: string } | null;
 }
 
+/**
+ * Load the category a product belongs to.
+ *
+ * The stored field is the category id, but the API answers with the category
+ * name as well, so the category is fetched separately. A product without a
+ * category has none.
+ */
+async function loadProductCategory(
+  businessId: string,
+  categoryId: string | null | undefined,
+): Promise<{ _id: unknown; name: string } | null> {
+  if (!categoryId) return null;
+
+  const category = await CategoryModel.findOne(
+    { _id: categoryId, businessId },
+    { _id: 1, name: 1 },
+  ).lean<{ _id: unknown; name: string } | null>();
+
+  return category;
+}
+
 export async function createProduct(input: CreateProductInput): Promise<ProductSummary> {
   const sku = input.sku.trim().toUpperCase();
 
@@ -162,7 +183,10 @@ export async function createProduct(input: CreateProductInput): Promise<ProductS
         categoryId: string | null;
       } | null>();
 
-    return toProductSummary(stored!, null);
+    // The category is answered with its name, so it is read separately.
+    const category = await loadProductCategory(input.businessId, stored!.categoryId);
+
+    return toProductSummary(stored!, category);
   });
 }
 
@@ -192,6 +216,18 @@ export async function updateProduct(input: UpdateProductInput): Promise<ProductS
   if (input.sellingPriceMinor !== undefined) update.sellingPriceMinor = input.sellingPriceMinor;
   if (input.lowStockThreshold !== undefined) {
     update.lowStockThreshold = parseQuantityAllowZero(String(input.lowStockThreshold));
+  }
+
+  // A category from another business must never be attached to a product.
+  if (input.categoryId) {
+    const category = await CategoryModel.findOne(
+      { _id: input.categoryId, businessId: input.businessId },
+      { _id: 1 },
+    ).lean<{ _id: unknown } | null>();
+
+    if (!category) {
+      throw new NotFoundError('Category not found in this business.');
+    }
   }
 
   const product = await ProductModel.findOneAndUpdate(
@@ -226,7 +262,9 @@ export async function updateProduct(input: UpdateProductInput): Promise<ProductS
     requestId: input.requestId ?? null,
   });
 
-  return toProductSummary(product, null);
+  const category = await loadProductCategory(input.businessId, product.categoryId);
+
+  return toProductSummary(product, category);
 }
 
 export interface AdjustStockInput {
@@ -428,7 +466,7 @@ export async function listProducts(options: ListProductsOptions): Promise<ListPr
       .sort(sortMap[options.sort ?? 'name'])
       .skip((options.page - 1) * options.limit)
       .limit(options.limit)
-      .populate<{ categoryId: { _id: unknown; name: string } | null }>('categoryId', 'name')
+      .populate<{ categoryId: { _id: unknown; name: string } | null }>('categoryId', '_id name')
       .lean<
         Array<{
           _id: unknown;

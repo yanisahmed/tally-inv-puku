@@ -15,7 +15,7 @@ import { PRODUCT_UNITS } from '@/lib/quantity';
 const productSchema = new Schema(
   {
     businessId: { type: Schema.Types.ObjectId, required: true, index: true },
-    categoryId: { type: Schema.Types.ObjectId, default: null, index: true },
+    categoryId: { type: Schema.Types.ObjectId, ref: 'Category', default: null, index: true },
     name: { type: String, required: true, trim: true, maxlength: 160 },
     sku: { type: String, required: true, trim: true, uppercase: true, maxlength: 60 },
     barcode: { type: String, trim: true, default: null, maxlength: 60 },

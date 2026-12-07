@@ -33,7 +33,9 @@ const createBodySchema = z
     purchaseCostMinor: minorAmountSchema,
     sellingPriceMinor: minorAmountSchema,
     lowStockThreshold: z.coerce.number().nonnegative('The low-stock threshold cannot be negative.').optional(),
-    openingStock: quantitySchema.optional(),
+    // A product may start with no stock at all, so an absent opening stock is
+    // accepted as well as an empty one.
+    openingStock: quantitySchema.nullish(),
     businessDate: businessDateSchema.optional(),
   })
   .strict();

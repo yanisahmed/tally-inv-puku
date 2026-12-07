@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 
 import { QuantityInput, quantityValue } from '@/components/shared/quantity-input';
 import { Button, Card, Field, Input } from '@/components/ui';
+import { useQuery } from '@/hooks/use-query';
 import { ApiRequestError, api, newIdempotencyKey } from '@/lib/api-client';
 import { PRODUCT_UNITS, subdivisionFor } from '@/lib/quantity';
 import { useDictionary } from '@/locales/provider';
@@ -17,10 +18,31 @@ import { useDictionary } from '@/locales/provider';
  * only ever moves through a stock adjustment so the history stays complete.
  */
 
+interface CategorySummary {
+  id: string;
+  name: string;
+  status: 'active' | 'archived';
+}
+
+interface CategoriesResponse {
+  items: CategorySummary[];
+}
+
+/** The categories available to pick from, including the one already set. */
+function useCategories() {
+  const { data } = useQuery<CategoriesResponse>(
+    (signal) => api.get<CategoriesResponse>('/api/categories?status=all&limit=100', { signal }),
+    [],
+  );
+
+  return data?.items ?? [];
+}
+
 export interface ProductFormValues {
   name: string;
   sku: string;
   barcode: string;
+  categoryId: string;
   unit: string;
   purchaseCost: string;
   sellingPrice: string;
@@ -37,6 +59,7 @@ export interface ProductFormProps {
     name: string;
     sku: string;
     barcode: string | null;
+    categoryId?: string | null;
     unit: string;
     purchaseCostMinor: number;
     sellingPriceMinor: number;
@@ -58,6 +81,7 @@ const EMPTY_VALUES: ProductFormValues = {
   name: '',
   sku: '',
   barcode: '',
+  categoryId: '',
   unit: 'piece',
   purchaseCost: '',
   sellingPrice: '',
@@ -84,6 +108,7 @@ export function ProductForm({
           name: product.name,
           sku: product.sku,
           barcode: product.barcode ?? '',
+          categoryId: product.categoryId ?? '',
           unit: product.unit,
           purchaseCost: (product.purchaseCostMinor / 100).toFixed(2),
           sellingPrice: (product.sellingPriceMinor / 100).toFixed(2),
@@ -99,6 +124,8 @@ export function ProductForm({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const categories = useCategories();
 
   function update(field: keyof ProductFormValues, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -129,6 +156,7 @@ export function ProductForm({
       const shared = {
         name: form.name,
         barcode: form.barcode || null,
+        categoryId: form.categoryId || null,
         unit: form.unit,
         // The client parses the decimal amount into integer poisha.
         purchaseCostMinor: Math.round(Number.parseFloat(form.purchaseCost || '0') * 100),
@@ -147,7 +175,8 @@ export function ProductForm({
           {
             ...shared,
             sku: form.sku,
-            openingStock: openingStock || null,
+            // An empty opening stock is left out rather than sent as null.
+            ...(openingStock ? { openingStock } : {}),
           },
           { idempotencyKey: newIdempotencyKey() },
         );
@@ -216,6 +245,28 @@ export function ProductForm({
             />
           </Field>
         </div>
+
+        <Field
+          label={dictionary.category.title}
+          htmlFor="categoryId"
+          error={fieldErrors.categoryId?.[0]}
+          hint={dictionary.common.optional}
+        >
+          <select
+            id="categoryId"
+            value={form.categoryId}
+            onChange={(event) => update('categoryId', event.target.value)}
+            className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm"
+          >
+            <option value="">{dictionary.category.noCategory}</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+                {category.status === 'archived' ? ` (${dictionary.category.archived})` : ''}
+              </option>
+            ))}
+          </select>
+        </Field>
 
         <Field label={dictionary.product.unit} htmlFor="unit" required>
           <select

@@ -50,7 +50,7 @@ export const GET = withErrorHandling(
       _id: parsedId.data,
       businessId: requestContext.businessId,
     })
-      .populate<{ categoryId: { _id: unknown; name: string } | null }>('categoryId', 'name')
+      .populate<{ categoryId: { _id: unknown; name: string } | null }>('categoryId', '_id name')
       .lean();
 
     if (!product) {
