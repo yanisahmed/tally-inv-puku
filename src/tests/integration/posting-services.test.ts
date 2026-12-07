@@ -29,7 +29,7 @@ if (!available) {
 const { createSale, cancelSale, returnSaleItems } = await import('@/server/services/sale-service');
 const { createPurchase } = await import('@/server/services/purchase-service');
 const { createPayment } = await import('@/server/services/payment-service');
-const { createProduct, updateProduct, archiveProduct, restoreProduct } = await import(
+const { createProduct, updateProduct, archiveProduct, restoreProduct, listProducts } = await import(
   '@/server/services/product-service'
 );
 const { createCustomer, updateCustomer, archiveCustomer, restoreCustomer } = await import(
@@ -41,12 +41,20 @@ const {
   archiveSupplier,
   restoreSupplier,
 } = await import('@/server/services/supplier-service');
+const {
+  createCategory,
+  updateCategory,
+  archiveCategory,
+  restoreCategory,
+  listCategories,
+} = await import('@/server/services/category-service');
 
 const { ProductModel } = await import('@/server/db/models/product.model');
 const { SaleModel } = await import('@/server/db/models/sale.model');
 const { PaymentModel } = await import('@/server/db/models/payment.model');
 const { CustomerModel } = await import('@/server/db/models/customer.model');
 const { SupplierModel } = await import('@/server/db/models/supplier.model');
+const { CategoryModel } = await import('@/server/db/models/category.model');
 const { StockMovementModel } = await import('@/server/db/models/stock-movement.model');
 const { CustomerLedgerEntryModel } = await import('@/server/db/models/customer-ledger-entry.model');
 const { SupplierLedgerEntryModel } = await import('@/server/db/models/supplier-ledger-entry.model');
@@ -108,6 +116,7 @@ describeIfAvailable('posting services', () => {
       PaymentModel.deleteMany({}),
       CustomerModel.deleteMany({}),
       SupplierModel.deleteMany({}),
+      CategoryModel.deleteMany({}),
       StockMovementModel.deleteMany({}),
       CustomerLedgerEntryModel.deleteMany({}),
       SupplierLedgerEntryModel.deleteMany({}),
@@ -940,5 +949,271 @@ describeIfAvailable('posting services', () => {
 
     const stored = await SupplierModel.findById(supplier.id).lean();
     expect(stored?.isArchived).toBe(false);
+  });
+
+  it('creates a category with a slug', async () => {
+    const category = await createCategory({
+      businessId,
+      createdBy: userId,
+      name: 'Grocery & Beverages',
+      requestId: 'req-test',
+    });
+
+    expect(category.name).toBe('Grocery & Beverages');
+    expect(category.slug).toBe('grocery-beverages');
+    expect(category.status).toBe('active');
+    expect(category.productCount).toBe(0);
+  });
+
+  it('refuses a duplicate category name', async () => {
+    await createCategory({
+      businessId,
+      createdBy: userId,
+      name: 'Grocery',
+      requestId: 'req-test',
+    });
+
+    await expect(
+      createCategory({
+        businessId,
+        createdBy: userId,
+        name: 'Grocery',
+        requestId: 'req-test',
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('renames a category and keeps the products that use it', async () => {
+    const category = await createCategory({
+      businessId,
+      createdBy: userId,
+      name: 'Grocery',
+      requestId: 'req-test',
+    });
+
+    const product = await seedProduct();
+    await updateProduct({
+      businessId,
+      createdBy: userId,
+      productId: product.id,
+      categoryId: category.id,
+      requestId: 'req-test',
+    });
+
+    const updated = await updateCategory({
+      businessId,
+      createdBy: userId,
+      categoryId: category.id,
+      name: 'Daily Grocery',
+      requestId: 'req-test',
+    });
+
+    expect(updated.name).toBe('Daily Grocery');
+    expect(updated.slug).toBe('daily-grocery');
+    expect(updated.productCount).toBe(1);
+
+    const stored = await ProductModel.findById(product.id).lean();
+    expect(String(stored?.categoryId)).toBe(category.id);
+  });
+
+  it('attaches a category to a product and counts it', async () => {
+    const category = await createCategory({
+      businessId,
+      createdBy: userId,
+      name: 'Electronics',
+      requestId: 'req-test',
+    });
+
+    const product = await seedProduct();
+    await updateProduct({
+      businessId,
+      createdBy: userId,
+      productId: product.id,
+      categoryId: category.id,
+      requestId: 'req-test',
+    });
+
+    const stored = await ProductModel.findById(product.id).lean();
+    expect(String(stored?.categoryId)).toBe(category.id);
+
+    const listed = await listCategories({ businessId, status: 'all' });
+    const entry = listed.items.find((item) => item.id === category.id);
+    expect(entry?.productCount).toBe(1);
+  });
+
+  it('refuses to attach a category from another business', async () => {
+    const product = await seedProduct();
+
+    const otherBusiness = await BusinessModel.create({
+      name: 'Other Store',
+      ownerName: 'Someone Else',
+      phone: '01800000001',
+      currency: 'BDT',
+      timezone: 'Asia/Dhaka',
+      status: 'active',
+    });
+
+    const foreignCategory = await createCategory({
+      businessId: otherBusiness._id as unknown as string,
+      createdBy: userId,
+      name: 'Foreign',
+      requestId: 'req-test',
+    });
+
+    await expect(
+      updateProduct({
+        businessId,
+        createdBy: userId,
+        productId: product.id,
+        categoryId: foreignCategory.id,
+        requestId: 'req-test',
+      }),
+    ).rejects.toThrow();
+
+    const stored = await ProductModel.findById(product.id).lean();
+    expect(stored?.categoryId ?? null).toBeNull();
+  });
+
+  it('archives a category and keeps it readable for its products', async () => {
+    const category = await createCategory({
+      businessId,
+      createdBy: userId,
+      name: 'Seasonal',
+      requestId: 'req-test',
+    });
+
+    const product = await seedProduct();
+    await updateProduct({
+      businessId,
+      createdBy: userId,
+      productId: product.id,
+      categoryId: category.id,
+      requestId: 'req-test',
+    });
+
+    await archiveCategory(businessId, category.id, userId, 'req-test');
+
+    const stored = await CategoryModel.findById(category.id).lean();
+    expect(stored?.status).toBe('archived');
+
+    // The product still points at the category, so the history stays whole.
+    const productStored = await ProductModel.findById(product.id).lean();
+    expect(String(productStored?.categoryId)).toBe(category.id);
+  });
+
+  it('restores an archived category', async () => {
+    const category = await createCategory({
+      businessId,
+      createdBy: userId,
+      name: 'Seasonal',
+      requestId: 'req-test',
+    });
+
+    await archiveCategory(businessId, category.id, userId, 'req-test');
+    await restoreCategory(businessId, category.id, userId, 'req-test');
+
+    const stored = await CategoryModel.findById(category.id).lean();
+    expect(stored?.status).toBe('active');
+  });
+
+  it('refuses to restore a category that is not archived', async () => {
+    const category = await createCategory({
+      businessId,
+      createdBy: userId,
+      name: 'Seasonal',
+      requestId: 'req-test',
+    });
+
+    await expect(
+      restoreCategory(businessId, category.id, userId, 'req-test'),
+    ).rejects.toThrow();
+
+    const stored = await CategoryModel.findById(category.id).lean();
+    expect(stored?.status).toBe('active');
+  });
+
+  it('hides an archived category from the active list', async () => {
+    const category = await createCategory({
+      businessId,
+      createdBy: userId,
+      name: 'Seasonal',
+      requestId: 'req-test',
+    });
+
+    await archiveCategory(businessId, category.id, userId, 'req-test');
+
+    const active = await listCategories({ businessId, status: 'active' });
+    expect(active.items.find((item) => item.id === category.id)).toBeUndefined();
+
+    const archived = await listCategories({ businessId, status: 'archived' });
+    expect(archived.items.find((item) => item.id === category.id)).toBeDefined();
+  });
+
+  it('answers a product with the name of its category', async () => {
+    const category = await createCategory({
+      businessId,
+      createdBy: userId,
+      name: 'Daily Grocery',
+      requestId: 'req-test',
+    });
+
+    const product = await seedProduct();
+    const updated = await updateProduct({
+      businessId,
+      createdBy: userId,
+      productId: product.id,
+      categoryId: category.id,
+      requestId: 'req-test',
+    });
+
+    // The category is answered with its name, not only with its id.
+    expect(updated.category?.id).toBe(category.id);
+    expect(updated.category?.name).toBe('Daily Grocery');
+  });
+
+  it('lists a product with the name of its category', async () => {
+    const category = await createCategory({
+      businessId,
+      createdBy: userId,
+      name: 'Daily Grocery',
+      requestId: 'req-test',
+    });
+
+    const product = await seedProduct();
+    await updateProduct({
+      businessId,
+      createdBy: userId,
+      productId: product.id,
+      categoryId: category.id,
+      requestId: 'req-test',
+    });
+
+    const listed = await listProducts({ businessId, page: 1, limit: 50, status: 'active' });
+    const item = listed.items.find((entry) => entry.id === product.id);
+
+    expect(item?.category?.id).toBe(category.id);
+    expect(item?.category?.name).toBe('Daily Grocery');
+  });
+
+  it('accepts a product without an opening stock', async () => {
+    const created = await createProduct({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      name: 'No Opening Stock',
+      sku: 'NO-STOCK-1',
+      barcode: null,
+      categoryId: null,
+      unit: 'piece',
+      purchaseCostMinor: 1000,
+      sellingPriceMinor: 1200,
+      lowStockThreshold: 0,
+      // A product that starts empty sends no opening stock at all.
+      openingStock: null,
+      requestId: 'req-test',
+    });
+
+    expect(created.id).toBeTruthy();
+    expect(created.stockQuantity).toBe(0);
   });
 });
