@@ -1,11 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { Card, EmptyState, Input, Skeleton } from '@/components/ui';
+import { StatusChip } from '@/components/shared/financial';
+import { Button, Card, EmptyState, Input, Skeleton } from '@/components/ui';
 import { useQuery } from '@/hooks/use-query';
-import { api } from '@/lib/api-client';
+import { ApiRequestError, api } from '@/lib/api-client';
 import { formatMoney } from '@/lib/format';
 import { useDictionary } from '@/locales/provider';
 
@@ -16,6 +18,7 @@ interface CustomerSummary {
   outstandingBalanceMinor: number;
   totalBilledMinor: number;
   totalPaidMinor: number;
+  isArchived: boolean;
 }
 
 interface CustomersResponse {
@@ -25,17 +28,39 @@ interface CustomersResponse {
 /** Customer list with the outstanding balance as the primary figure. */
 export default function CustomersPage() {
   const dictionary = useDictionary();
+  const router = useRouter();
   const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<'active' | 'archived'>('active');
+  const [pendingArchiveId, setPendingArchiveId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const { data, error, isLoading } = useQuery<CustomersResponse>(
-    (signal) =>
-      api.get<CustomersResponse>(`/api/customers?limit=50&search=${encodeURIComponent(search)}`, {
-        signal,
-      }),
-    [search],
+  const { data, error: loadError, isLoading, refetch } = useQuery<CustomersResponse>(
+    (signal) => {
+      const params = new URLSearchParams({ limit: '50', status });
+
+      if (search) {
+        params.set('search', search);
+      }
+
+      return api.get<CustomersResponse>(`/api/customers?${params.toString()}`, { signal });
+    },
+    [search, status],
   );
 
   const customers = data?.items ?? [];
+
+  async function archiveCustomer(customerId: string) {
+    setError(null);
+
+    try {
+      await api.delete(`/api/customers/${customerId}`);
+      setPendingArchiveId(null);
+      await refetch();
+      router.refresh();
+    } catch (caught: unknown) {
+      setError(caught instanceof ApiRequestError ? caught.message : dictionary.common.saveFailed);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -50,17 +75,34 @@ export default function CustomersPage() {
       </header>
 
       <Card className="flex flex-col gap-3">
-        <Input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder={dictionary.actions.search}
-          aria-label={dictionary.actions.search}
-        />
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={dictionary.actions.search}
+            aria-label={dictionary.actions.search}
+          />
+          <select
+            value={status}
+            onChange={(event) => setStatus(event.target.value as 'active' | 'archived')}
+            aria-label={dictionary.customer.archived}
+            className="h-11 rounded-lg border border-border bg-surface px-3 text-sm"
+          >
+            <option value="active">{dictionary.status.active}</option>
+            <option value="archived">{dictionary.customer.archived}</option>
+          </select>
+        </div>
+
+        {loadError ? (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {loadError.message}
+          </p>
+        ) : null}
 
         {error ? (
           <p role="alert" className="text-sm font-medium text-destructive">
-            {error.message}
+            {error}
           </p>
         ) : null}
 
@@ -73,7 +115,7 @@ export default function CustomersPage() {
         ) : customers.length === 0 ? (
           <EmptyState
             title={dictionary.nav.customers}
-            description={dictionary.actions.addCustomer}
+            description={dictionary.customer.empty}
             action={
               <Link href="/customers/new">
                 <span className="inline-flex h-11 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">
@@ -85,22 +127,71 @@ export default function CustomersPage() {
         ) : (
           <ul className="divide-y divide-border">
             {customers.map((customer) => (
-              <li key={customer.id}>
-                <Link
-                  href={`/customers/${customer.id}`}
-                  className="flex items-center justify-between gap-3 py-3 transition-colors hover:bg-surface-muted"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{customer.name}</p>
-                    <p className="text-xs text-muted-foreground">{customer.phone}</p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-sm font-semibold tabular-nums text-warning">
+              <li
+                key={customer.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <Link
+                    href={`/customers/${customer.id}`}
+                    className="text-sm font-medium underline-offset-4 hover:underline"
+                  >
+                    {customer.name}
+                  </Link>
+                  <p className="text-xs text-muted-foreground">{customer.phone}</p>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  {customer.isArchived ? (
+                    <StatusChip kind="cancelled" label={dictionary.customer.archived} />
+                  ) : (
+                    <span className="text-sm font-semibold tabular-nums text-warning">
                       {formatMoney(customer.outstandingBalanceMinor, 'en')}
+                    </span>
+                  )}
+
+                  <Link href={`/customers/${customer.id}`}>
+                    <Button size="sm" variant="ghost">
+                      {dictionary.actions.view}
+                    </Button>
+                  </Link>
+
+                  {customer.isArchived ? null : (
+                    <Link href={`/customers/${customer.id}/edit`}>
+                      <Button size="sm" variant="ghost">
+                        {dictionary.actions.edit}
+                      </Button>
+                    </Link>
+                  )}
+
+                  {customer.isArchived ? null : (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setPendingArchiveId(customer.id)}
+                    >
+                      {dictionary.actions.delete}
+                    </Button>
+                  )}
+                </div>
+
+                {pendingArchiveId === customer.id ? (
+                  <div className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-destructive/25 bg-destructive-soft px-3 py-2">
+                    <p className="flex-1 text-sm font-medium text-destructive">
+                      {dictionary.customer.archiveTitle}
                     </p>
-                    <p className="text-xs text-muted-foreground">{dictionary.ledger.outstanding}</p>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => archiveCustomer(customer.id)}
+                    >
+                      {dictionary.customer.archiveConfirm}
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setPendingArchiveId(null)}>
+                      {dictionary.actions.cancel}
+                    </Button>
                   </div>
-                </Link>
+                ) : null}
               </li>
             ))}
           </ul>

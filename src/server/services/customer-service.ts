@@ -135,9 +135,37 @@ export async function createCustomer(input: CreateCustomerInput): Promise<Custom
   });
 }
 
-export async function updateCustomer(
-  input: CreateCustomerInput & { customerId: string },
-): Promise<CustomerSummary> {
+/**
+ * Fields a customer update may change.
+ *
+ * The opening balance and the balance projection are never included: the
+ * opening balance is a ledger posting and the balance only moves through a
+ * sale, a payment or a return.
+ */
+export interface UpdateCustomerInput {
+  businessId: string;
+  createdBy: string;
+  customerId: string;
+  name?: string;
+  phone?: string;
+  address?: string | null;
+  notes?: string | null;
+  requestId?: string | null;
+}
+
+export async function updateCustomer(input: UpdateCustomerInput): Promise<CustomerSummary> {
+  if (input.name !== undefined && input.name.trim().length === 0) {
+    throw new ValidationError('A customer name is required.', [
+      { field: 'name', message: 'Enter the customer name.' },
+    ]);
+  }
+
+  if (input.phone !== undefined && input.phone.trim().length === 0) {
+    throw new ValidationError('A phone number is required.', [
+      { field: 'phone', message: 'Enter a phone number.' },
+    ]);
+  }
+
   const update: Record<string, unknown> = {};
 
   if (input.name !== undefined) update.name = input.name.trim();
@@ -168,6 +196,12 @@ export async function updateCustomer(
   return toCustomerSummary(customer);
 }
 
+/**
+ * Archive a customer.
+ *
+ * The customer is archived rather than deleted so that past sales and payments
+ * keep referring to them. It can be restored later.
+ */
 export async function archiveCustomer(
   businessId: string,
   customerId: string,
@@ -195,6 +229,34 @@ export async function archiveCustomer(
   });
 }
 
+/** Restore an archived customer so they can be billed and paid again. */
+export async function restoreCustomer(
+  businessId: string,
+  customerId: string,
+  createdBy: string,
+  requestId?: string | null,
+): Promise<void> {
+  const customer = await CustomerModel.findOneAndUpdate(
+    { _id: customerId, businessId, isArchived: true },
+    { $set: { isArchived: false }, $inc: { version: 1 } },
+    { new: true },
+  ).lean<{ name: string } | null>();
+
+  if (!customer) {
+    throw new NotFoundError('Customer not found in this business.');
+  }
+
+  await recordAudit({
+    businessId,
+    actorUserId: createdBy,
+    action: 'customer.restored',
+    entityType: 'customer',
+    entityId: customerId,
+    after: { name: customer.name, isArchived: false },
+    requestId: requestId ?? null,
+  });
+}
+
 export interface ListCustomersOptions {
   businessId: string;
   page: number;
@@ -202,6 +264,7 @@ export interface ListCustomersOptions {
   search?: string;
   outstandingStatus?: 'has_due' | 'settled';
   sort?: 'name' | 'balance' | 'updatedAt';
+  status?: 'active' | 'archived' | 'all';
 }
 
 export async function listCustomers(options: ListCustomersOptions): Promise<{
@@ -211,7 +274,15 @@ export async function listCustomers(options: ListCustomersOptions): Promise<{
   total: number;
   totalPages: number;
 }> {
-  const filter: Record<string, unknown> = { businessId: options.businessId, isArchived: false };
+  const filter: Record<string, unknown> = { businessId: options.businessId };
+
+  // The list shows active customers by default; an archived customer stays
+  // reachable through the archived filter so it can be restored.
+  if (options.status && options.status !== 'all') {
+    filter.isArchived = options.status === 'archived';
+  } else if (!options.status) {
+    filter.isArchived = false;
+  }
 
   if (options.search) {
     const escaped = options.search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

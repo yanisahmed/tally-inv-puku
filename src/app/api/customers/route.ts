@@ -15,6 +15,7 @@ import { createCustomer, listCustomers } from '@/server/services/customer-servic
 const listQuerySchema = paginationQuerySchema.extend({
   search: z.string().trim().max(120).optional(),
   outstandingStatus: z.enum(['has_due', 'settled']).optional(),
+  status: z.enum(['active', 'archived', 'all']).optional(),
   sort: z.enum(['name', 'balance', 'updatedAt']).default('name'),
 });
 
@@ -40,6 +41,7 @@ export const GET = withErrorHandling(async (request: Request) => {
     search: query.search,
     outstandingStatus: query.outstandingStatus,
     sort: query.sort,
+    status: query.status,
   });
 
   return jsonOk(result, context.requestId);

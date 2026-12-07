@@ -54,6 +54,7 @@ export const en = {
     edit: 'Edit',
     delete: 'Delete',
     restore: 'Restore',
+    view: 'View',
     signIn: 'Sign In',
     signUp: 'Sign Up',
     signOut: 'Sign Out',
@@ -144,6 +145,21 @@ export const en = {
     restoreProduct: 'Restore product',
   },
 
+  customer: {
+    name: 'Customer name',
+    notes: 'Notes',
+    archived: 'Archived',
+    empty: 'Add your first customer to start recording sales and dues.',
+    editTitle: 'Edit customer',
+    editHint: 'The balance is not changed here. It moves through sales, payments and returns.',
+    archiveTitle: 'Archive customer',
+    archiveWarning:
+      'Archiving hides this customer from the list and stops new sales being billed to them. Past sales and payments keep referring to them, and they can be restored later.',
+    archiveConfirm: 'Archive customer',
+    restoreHint: 'This customer is archived. Restore them to record new sales or payments.',
+    restoreCustomer: 'Restore customer',
+  },
+
   units: {
     piece: 'Piece',
     kg: 'Kilogram',
@@ -218,6 +234,7 @@ export const en = {
     low: 'Low stock',
     out: 'Out of stock',
     available: 'In stock',
+    active: 'Active',
   },
 
   common: {

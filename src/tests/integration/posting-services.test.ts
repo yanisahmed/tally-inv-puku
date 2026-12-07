@@ -32,7 +32,9 @@ const { createPayment } = await import('@/server/services/payment-service');
 const { createProduct, updateProduct, archiveProduct, restoreProduct } = await import(
   '@/server/services/product-service'
 );
-const { createCustomer } = await import('@/server/services/customer-service');
+const { createCustomer, updateCustomer, archiveCustomer, restoreCustomer } = await import(
+  '@/server/services/customer-service'
+);
 const { createSupplier } = await import('@/server/services/supplier-service');
 
 const { ProductModel } = await import('@/server/db/models/product.model');
@@ -730,6 +732,107 @@ describeIfAvailable('posting services', () => {
     ).rejects.toThrow();
 
     const stored = await ProductModel.findById(product.id).lean();
+    expect(stored?.isArchived).toBe(false);
+  });
+
+  it('updates the details of a customer', async () => {
+    const customer = await seedCustomer();
+
+    const updated = await updateCustomer({
+      businessId,
+      createdBy: userId,
+      customerId: customer.id,
+      name: 'Shahina Begum Chowdhury',
+      phone: '01700000000',
+      address: 'Mirpur, Dhaka',
+      notes: 'Pays on the 10th',
+      requestId: 'req-test',
+    });
+
+    expect(updated.name).toBe('Shahina Begum Chowdhury');
+    expect(updated.phone).toBe('01700000000');
+    expect(updated.address).toBe('Mirpur, Dhaka');
+    expect(updated.notes).toBe('Pays on the 10th');
+
+    const stored = await CustomerModel.findById(customer.id).lean();
+    expect(stored?.name).toBe('Shahina Begum Chowdhury');
+    expect(stored?.phone).toBe('01700000000');
+  });
+
+  it('never changes the balance when a customer is updated', async () => {
+    const customer = await seedCustomer(50_000);
+
+    await updateCustomer({
+      businessId,
+      createdBy: userId,
+      customerId: customer.id,
+      name: 'Renamed Customer',
+      requestId: 'req-test',
+    });
+
+    const stored = await CustomerModel.findById(customer.id).lean();
+    expect(stored?.outstandingBalanceMinor).toBe(50_000);
+    expect(stored?.openingBalanceMinor).toBe(50_000);
+    expect(stored?.name).toBe('Renamed Customer');
+  });
+
+  it('refuses to update a customer of another business', async () => {
+    const customer = await seedCustomer();
+
+    const otherBusiness = await BusinessModel.create({
+      name: 'Other Store',
+      ownerName: 'Someone Else',
+      phone: '01800000001',
+      currency: 'BDT',
+      timezone: 'Asia/Dhaka',
+      status: 'active',
+    });
+
+    await expect(
+      updateCustomer({
+        businessId: otherBusiness._id as unknown as string,
+        createdBy: userId,
+        customerId: customer.id,
+        name: 'Hijacked',
+        requestId: 'req-test',
+      }),
+    ).rejects.toThrow();
+
+    const stored = await CustomerModel.findById(customer.id).lean();
+    expect(stored?.name).toBe(customer.name);
+  });
+
+  it('archives a customer and keeps it readable for history', async () => {
+    const customer = await seedCustomer(40_000);
+
+    await archiveCustomer(businessId, customer.id, userId, 'req-test');
+
+    const stored = await CustomerModel.findById(customer.id).lean();
+    expect(stored?.isArchived).toBe(true);
+
+    // The customer is still there, so past sales keep referring to them.
+    expect(await CustomerModel.findById(customer.id).lean()).not.toBeNull();
+    expect(stored?.outstandingBalanceMinor).toBe(40_000);
+  });
+
+  it('restores an archived customer', async () => {
+    const customer = await seedCustomer();
+
+    await archiveCustomer(businessId, customer.id, userId, 'req-test');
+    await restoreCustomer(businessId, customer.id, userId, 'req-test');
+
+    const stored = await CustomerModel.findById(customer.id).lean();
+    expect(stored?.isArchived).toBe(false);
+  });
+
+  it('refuses to restore a customer that is not archived', async () => {
+    const customer = await seedCustomer();
+
+    await expect(
+      restoreCustomer(businessId, customer.id, userId, 'req-test'),
+    ).rejects.toThrow();
+
+    const stored = await CustomerModel.findById(customer.id).lean();
     expect(stored?.isArchived).toBe(false);
   });
 });
