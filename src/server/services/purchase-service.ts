@@ -83,7 +83,7 @@ export async function createPurchase(input: CreatePurchaseInput): Promise<Create
     Array<{
       _id: unknown;
       name: string;
-      sku: string;
+      sku: string | null;
       unit: string;
       isArchived: boolean;
       purchaseCostMinor: number;
@@ -335,7 +335,7 @@ export async function cancelPurchase(
       lines: Array<{
         productId: string;
         productNameSnapshot: string;
-        skuSnapshot: string;
+        skuSnapshot: string | null;
         unitSnapshot: string;
         quantity: number;
         unitCostMinor: number;
@@ -528,7 +528,7 @@ export async function returnPurchaseItems(
       lines: Array<{
         productId: string;
         productNameSnapshot: string;
-        skuSnapshot: string;
+        skuSnapshot: string | null;
         unitSnapshot: string;
         quantity: number;
         returnedQuantity: number;

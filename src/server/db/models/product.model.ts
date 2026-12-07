@@ -17,7 +17,9 @@ const productSchema = new Schema(
     businessId: { type: Schema.Types.ObjectId, required: true, index: true },
     categoryId: { type: Schema.Types.ObjectId, ref: 'Category', default: null, index: true },
     name: { type: String, required: true, trim: true, maxlength: 160 },
-    sku: { type: String, required: true, trim: true, uppercase: true, maxlength: 60 },
+    // A SKU is optional. Many small shops do not code their goods, so a
+    // product may be saved without one.
+    sku: { type: String, required: false, trim: true, uppercase: true, maxlength: 60, default: null },
     barcode: { type: String, trim: true, default: null, maxlength: 60 },
     unit: { type: String, enum: PRODUCT_UNITS, required: true },
 
@@ -40,8 +42,12 @@ const productSchema = new Schema(
 
 applyConnectionGuard(productSchema);
 
-// SKU is unique per business.
-productSchema.index({ businessId: 1, sku: 1 }, { unique: true });
+// SKU is unique per business when it is set. Products without a SKU are not
+// compared with each other.
+productSchema.index(
+  { businessId: 1, sku: 1 },
+  { unique: true, partialFilterExpression: { sku: { $type: 'string' } } },
+);
 // Barcode is unique per business when present.
 productSchema.index(
   { businessId: 1, barcode: 1 },

@@ -14,7 +14,7 @@ import { useDictionary } from '@/locales/provider';
 interface ProductSummary {
   id: string;
   name: string;
-  sku: string;
+  sku: string | null;
   barcode: string | null;
   unit: string;
   purchaseCostMinor: number;
@@ -170,7 +170,8 @@ export default function ProductsPage() {
                       {product.name}
                     </Link>
                     <p className="text-xs text-muted-foreground">
-                      {product.sku} · {formatMoney(product.sellingPriceMinor, 'en')}
+                      {product.sku ? `${product.sku} · ` : ''}
+                      {formatMoney(product.sellingPriceMinor, 'en')}
                     </p>
                   </div>
 

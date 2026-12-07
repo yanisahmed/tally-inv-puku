@@ -21,7 +21,7 @@ export interface CreateProductInput {
   createdBy: string;
   businessDate: Date;
   name: string;
-  sku: string;
+  sku?: string | null;
   barcode?: string | null;
   categoryId?: string | null;
   unit: string;
@@ -36,7 +36,7 @@ export interface CreateProductInput {
 export interface ProductSummary {
   id: string;
   name: string;
-  sku: string;
+  sku: string | null;
   barcode: string | null;
   unit: string;
   purchaseCostMinor: number;
@@ -69,18 +69,16 @@ async function loadProductCategory(
 }
 
 export async function createProduct(input: CreateProductInput): Promise<ProductSummary> {
-  const sku = input.sku.trim().toUpperCase();
+  // A SKU is optional, so an empty one is stored as null and no uniqueness
+  // check is made for it.
+  const sku = input.sku?.trim().toUpperCase() || null;
 
-  if (sku.length === 0) {
-    throw new ValidationError('A SKU is required.', [
-      { field: 'sku', message: 'Enter a SKU for this product.' },
-    ]);
-  }
+  if (sku) {
+    const duplicate = await ProductModel.findOne({ businessId: input.businessId, sku }).lean<{ _id: unknown } | null>();
 
-  const duplicate = await ProductModel.findOne({ businessId: input.businessId, sku }).lean<{ _id: unknown } | null>();
-
-  if (duplicate) {
-    throw new ConflictError(`The SKU ${sku} is already used by another product.`);
+    if (duplicate) {
+      throw new ConflictError(`The SKU ${sku} is already used by another product.`);
+    }
   }
 
   if (input.barcode) {
@@ -172,7 +170,7 @@ export async function createProduct(input: CreateProductInput): Promise<ProductS
       .lean<{
         _id: unknown;
         name: string;
-        sku: string;
+        sku: string | null;
         barcode: string | null;
         unit: string;
         purchaseCostMinor: number;
@@ -237,7 +235,7 @@ export async function updateProduct(input: UpdateProductInput): Promise<ProductS
   ).lean<{
     _id: unknown;
     name: string;
-    sku: string;
+    sku: string | null;
     barcode: string | null;
     unit: string;
     purchaseCostMinor: number;
@@ -471,7 +469,7 @@ export async function listProducts(options: ListProductsOptions): Promise<ListPr
         Array<{
           _id: unknown;
           name: string;
-          sku: string;
+          sku: string | null;
           barcode: string | null;
           unit: string;
           purchaseCostMinor: number;
@@ -501,7 +499,7 @@ export function toProductSummary(
   product: {
     _id: unknown;
     name: string;
-    sku: string;
+    sku: string | null;
     barcode: string | null;
     unit: string;
     purchaseCostMinor: number;

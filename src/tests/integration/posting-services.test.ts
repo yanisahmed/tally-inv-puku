@@ -1216,4 +1216,100 @@ describeIfAvailable('posting services', () => {
     expect(created.id).toBeTruthy();
     expect(created.stockQuantity).toBe(0);
   });
+
+  it('accepts a product without a SKU', async () => {
+    const created = await createProduct({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      name: 'Loose Goods',
+      // A shop that does not code its goods sends no SKU at all.
+      sku: '',
+      barcode: null,
+      categoryId: null,
+      unit: 'piece',
+      purchaseCostMinor: 1000,
+      sellingPriceMinor: 1200,
+      lowStockThreshold: 0,
+      openingStock: null,
+      requestId: 'req-test',
+    });
+
+    expect(created.id).toBeTruthy();
+    expect(created.sku).toBeNull();
+  });
+
+  it('keeps several products without a SKU apart', async () => {
+    const first = await createProduct({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      name: 'Loose Goods One',
+      sku: '',
+      barcode: null,
+      categoryId: null,
+      unit: 'piece',
+      purchaseCostMinor: 1000,
+      sellingPriceMinor: 1200,
+      lowStockThreshold: 0,
+      openingStock: null,
+      requestId: 'req-test',
+    });
+
+    const second = await createProduct({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      name: 'Loose Goods Two',
+      sku: '',
+      barcode: null,
+      categoryId: null,
+      unit: 'piece',
+      purchaseCostMinor: 1000,
+      sellingPriceMinor: 1200,
+      lowStockThreshold: 0,
+      openingStock: null,
+      requestId: 'req-test',
+    });
+
+    expect(first.id).not.toBe(second.id);
+    expect(first.sku).toBeNull();
+    expect(second.sku).toBeNull();
+  });
+
+  it('still refuses a duplicate SKU', async () => {
+    await createProduct({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      name: 'Coded Goods',
+      sku: 'DUP-1',
+      barcode: null,
+      categoryId: null,
+      unit: 'piece',
+      purchaseCostMinor: 1000,
+      sellingPriceMinor: 1200,
+      lowStockThreshold: 0,
+      openingStock: null,
+      requestId: 'req-test',
+    });
+
+    await expect(
+      createProduct({
+        businessId,
+        createdBy: userId,
+        businessDate,
+        name: 'Coded Goods Again',
+        sku: 'DUP-1',
+        barcode: null,
+        categoryId: null,
+        unit: 'piece',
+        purchaseCostMinor: 1000,
+        sellingPriceMinor: 1200,
+        lowStockThreshold: 0,
+        openingStock: null,
+        requestId: 'req-test',
+      }),
+    ).rejects.toThrow(/already used/i);
+  });
 });

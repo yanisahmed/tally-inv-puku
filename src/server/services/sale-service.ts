@@ -61,7 +61,7 @@ interface LoadedProduct {
   _id: unknown;
   id: string;
   name: string;
-  sku: string;
+  sku: string | null;
   unit: string;
   sellingPriceMinor: number;
   stockQuantity: number;
@@ -369,7 +369,7 @@ export async function cancelSale(input: CancelSaleInput): Promise<{ cancellation
       lines: Array<{
         productId: string;
         productNameSnapshot: string;
-        skuSnapshot: string;
+        skuSnapshot: string | null;
         unitSnapshot: string;
         quantity: number;
         unitPriceMinor: number;
@@ -570,7 +570,7 @@ export async function returnSaleItems(input: ReturnSaleInput): Promise<{
       lines: Array<{
         productId: string;
         productNameSnapshot: string;
-        skuSnapshot: string;
+        skuSnapshot: string | null;
         unitSnapshot: string;
         quantity: number;
         returnedQuantity: number;

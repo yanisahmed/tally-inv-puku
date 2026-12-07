@@ -20,7 +20,7 @@ interface ProductDetailResponse {
   product: {
     _id: unknown;
     name: string;
-    sku: string;
+    sku: string | null;
     barcode: string | null;
     categoryId: { _id: unknown; name: string } | null;
     unit: string;

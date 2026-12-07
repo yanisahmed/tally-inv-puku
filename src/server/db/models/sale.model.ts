@@ -16,7 +16,8 @@ const saleLineSchema = new Schema(
   {
     productId: { type: Schema.Types.ObjectId, required: true },
     productNameSnapshot: { type: String, required: true },
-    skuSnapshot: { type: String, required: true },
+    // The SKU is optional on the product, so the snapshot may be empty.
+    skuSnapshot: { type: String, required: false, default: null },
     unitSnapshot: { type: String, required: true },
 
     // Scaled by 1000.

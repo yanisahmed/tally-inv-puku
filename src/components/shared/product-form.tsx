@@ -57,7 +57,7 @@ export interface ProductFormProps {
   product?: {
     id: string;
     name: string;
-    sku: string;
+    sku: string | null;
     barcode: string | null;
     categoryId?: string | null;
     unit: string;
@@ -106,7 +106,7 @@ export function ProductForm({
     product
       ? {
           name: product.name,
-          sku: product.sku,
+          sku: product.sku ?? '',
           barcode: product.barcode ?? '',
           categoryId: product.categoryId ?? '',
           unit: product.unit,
@@ -221,12 +221,11 @@ export function ProductForm({
         </Field>
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label={dictionary.product.sku} htmlFor="sku" error={fieldErrors.sku?.[0]} required>
+          <Field label={dictionary.product.sku} htmlFor="sku" error={fieldErrors.sku?.[0]}>
             <Input
               id="sku"
               value={form.sku}
               onChange={(event) => update('sku', event.target.value)}
-              required
               disabled={isEditing}
             />
           </Field>

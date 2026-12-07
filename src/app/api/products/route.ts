@@ -26,7 +26,8 @@ const listQuerySchema = paginationQuerySchema.extend({
 const createBodySchema = z
   .object({
     name: z.string().trim().min(1, 'Product name is required.').max(160),
-    sku: z.string().trim().min(1, 'SKU is required.').max(60),
+    // A SKU is optional; a product may be saved without one.
+    sku: z.string().trim().max(60).optional().default(''),
     barcode: z.string().trim().max(60).nullish(),
     categoryId: objectIdSchema.nullish(),
     unit: productUnitSchema,

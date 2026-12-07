@@ -16,7 +16,7 @@ import { useDictionary } from '@/locales/provider';
 interface ProductRecord {
   id: string;
   name: string;
-  sku: string;
+  sku: string | null;
   barcode: string | null;
   unit: string;
   purchaseCostMinor: number;
@@ -168,8 +168,9 @@ export default function ProductDetailPage({
           </Link>
           <h1 className="text-2xl font-semibold tracking-tight">{product.name}</h1>
           <p className="text-sm text-muted-foreground">
-            {product.sku}
-            {product.categoryId ? ` · ${product.categoryId.name}` : ''}
+            {product.sku ? product.sku : ''}
+            {product.sku && product.categoryId ? ' · ' : ''}
+            {product.categoryId ? product.categoryId.name : ''}
           </p>
         </div>
 
