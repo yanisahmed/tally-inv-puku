@@ -1,4 +1,5 @@
 import 'server-only';
+import { applyConnectionGuard } from '@/server/db/connection-guard';
 
 import { Schema, model, models, type InferSchemaType } from 'mongoose';
 
@@ -15,6 +16,8 @@ const passwordResetTokenSchema = new Schema(
   },
   { timestamps: { createdAt: true, updatedAt: false }, collection: 'passwordResetTokens' },
 );
+
+applyConnectionGuard(passwordResetTokenSchema);
 
 passwordResetTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 passwordResetTokenSchema.index({ userId: 1, createdAt: -1 });

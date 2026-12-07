@@ -1,83 +1,23 @@
 import 'server-only';
 
-import mongoose, { type Connection, type ClientSession } from 'mongoose';
+import mongoose, { type ClientSession } from 'mongoose';
 
-import { env } from '@/server/env';
+import { closeSharedConnection, ensureConnected, getConnection, isConnected } from '@/server/db/connection-guard';
 
 /**
- * Mongoose connection management for MongoDB Atlas on Vercel.
+ * Database entry point for the application.
  *
- * Atlas is a replica set, so multi-document transactions are available in every
- * environment. The connection is cached on `globalThis` so a warm serverless
- * instance reuses the pool instead of opening a new one per request.
+ * The connection itself lives in `connection-guard.ts`, which every model
+ * imports. Keeping it there means the guard that makes a model operation wait
+ * for the connection is installed before any schema is compiled, whatever order
+ * the modules are evaluated in.
  */
 
-interface MongooseCache {
-  connection: Connection | null;
-  promise: Promise<Connection> | null;
-}
-
-const globalForMongoose = globalThis as typeof globalThis & {
-  __tallyMongoose?: MongooseCache;
-};
-
-const cache: MongooseCache = globalForMongoose.__tallyMongoose ?? {
-  connection: null,
-  promise: null,
-};
-
-globalForMongoose.__tallyMongoose = cache;
-
-/** Mongoose connection options tuned for Atlas and serverless reuse. */
-function connectionOptions(): mongoose.ConnectOptions {
-  return {
-    dbName: env.MONGODB_DB_NAME,
-    maxPoolSize: 10,
-    minPoolSize: 1,
-    maxIdleTimeMS: 60_000,
-    serverSelectionTimeoutMS: 10_000,
-    retryWrites: true,
-    retryReads: true,
-    autoIndex: env.NODE_ENV !== 'production',
-  };
-}
-
-/** Resolve the shared connection, opening one on first use. */
-export async function getConnection(): Promise<Connection> {
-  if (cache.connection && cache.connection.readyState === 1) {
-    return cache.connection;
-  }
-
-  if (!cache.promise) {
-    cache.promise = mongoose
-      .connect(env.MONGODB_URI, connectionOptions())
-      .then((mongooseInstance) => {
-        const connection = mongooseInstance.connection;
-        cache.connection = connection;
-        return connection;
-      })
-      .catch((error: unknown) => {
-        cache.promise = null;
-        throw error;
-      });
-  }
-
-  return cache.promise;
-}
-
-/** True when the shared connection is established. */
-export function isConnected(): boolean {
-  return cache.connection?.readyState === 1;
-}
+export { ensureConnected, getConnection, isConnected };
 
 /** Close the connection. Used by tests and graceful shutdown. */
 export async function closeConnection(): Promise<void> {
-  cache.promise = null;
-
-  if (cache.connection) {
-    await cache.connection.close();
-    cache.connection = null;
-  }
+  await closeSharedConnection();
 }
 
 /**

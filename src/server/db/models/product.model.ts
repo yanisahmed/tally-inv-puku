@@ -1,4 +1,5 @@
 import 'server-only';
+import { applyConnectionGuard } from '@/server/db/connection-guard';
 
 import { Schema, model, models, type InferSchemaType } from 'mongoose';
 
@@ -36,6 +37,8 @@ const productSchema = new Schema(
   },
   { timestamps: { createdAt: true, updatedAt: true }, collection: 'products' },
 );
+
+applyConnectionGuard(productSchema);
 
 // SKU is unique per business.
 productSchema.index({ businessId: 1, sku: 1 }, { unique: true });

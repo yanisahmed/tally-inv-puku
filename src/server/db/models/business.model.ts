@@ -1,4 +1,5 @@
 import 'server-only';
+import { applyConnectionGuard } from '@/server/db/connection-guard';
 
 import { Schema, model, models, type InferSchemaType } from 'mongoose';
 
@@ -63,6 +64,8 @@ const businessSchema = new Schema(
   },
   { timestamps: { createdAt: true, updatedAt: true }, collection: 'businesses' },
 );
+
+applyConnectionGuard(businessSchema);
 
 businessSchema.index({ name: 'text' });
 

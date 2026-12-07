@@ -1,4 +1,5 @@
 import 'server-only';
+import { applyConnectionGuard } from '@/server/db/connection-guard';
 
 import { Schema, model, models, type InferSchemaType } from 'mongoose';
 
@@ -17,6 +18,8 @@ const sessionSchema = new Schema(
   },
   { timestamps: { createdAt: true, updatedAt: false }, collection: 'sessions' },
 );
+
+applyConnectionGuard(sessionSchema);
 
 // Expired sessions are removed automatically.
 sessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });

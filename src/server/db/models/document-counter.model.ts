@@ -1,4 +1,5 @@
 import 'server-only';
+import { applyConnectionGuard } from '@/server/db/connection-guard';
 
 import { Schema, model, models, type InferSchemaType } from 'mongoose';
 
@@ -16,6 +17,8 @@ const documentCounterSchema = new Schema(
   },
   { timestamps: { createdAt: true, updatedAt: true }, collection: 'documentCounters' },
 );
+
+applyConnectionGuard(documentCounterSchema);
 
 documentCounterSchema.index({ businessId: 1, scope: 1, year: 1 }, { unique: true });
 

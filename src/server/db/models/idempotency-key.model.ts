@@ -1,4 +1,5 @@
 import 'server-only';
+import { applyConnectionGuard } from '@/server/db/connection-guard';
 
 import { Schema, model, models, type InferSchemaType } from 'mongoose';
 
@@ -20,6 +21,8 @@ const idempotencyKeySchema = new Schema(
   },
   { timestamps: { createdAt: true, updatedAt: false }, collection: 'idempotencyKeys' },
 );
+
+applyConnectionGuard(idempotencyKeySchema);
 
 // One record per business, route and key. This is the guard against double posting.
 idempotencyKeySchema.index({ businessId: 1, route: 1, key: 1 }, { unique: true });

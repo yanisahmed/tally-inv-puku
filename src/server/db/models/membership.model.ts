@@ -1,4 +1,5 @@
 import 'server-only';
+import { applyConnectionGuard } from '@/server/db/connection-guard';
 
 import { Schema, model, models, type InferSchemaType } from 'mongoose';
 
@@ -18,6 +19,8 @@ const businessMembershipSchema = new Schema(
   },
   { timestamps: { createdAt: true, updatedAt: true }, collection: 'businessMemberships' },
 );
+
+applyConnectionGuard(businessMembershipSchema);
 
 // A user holds at most one membership record per business.
 businessMembershipSchema.index({ businessId: 1, userId: 1 }, { unique: true });

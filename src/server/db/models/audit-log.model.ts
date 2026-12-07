@@ -1,4 +1,5 @@
 import 'server-only';
+import { applyConnectionGuard } from '@/server/db/connection-guard';
 
 import { Schema, model, models, type InferSchemaType } from 'mongoose';
 
@@ -26,6 +27,8 @@ const auditLogSchema = new Schema(
   },
   { timestamps: { createdAt: true, updatedAt: false }, collection: 'auditLogs' },
 );
+
+applyConnectionGuard(auditLogSchema);
 
 auditLogSchema.index({ businessId: 1, entityType: 1, entityId: 1, createdAt: -1 });
 auditLogSchema.index({ businessId: 1, actorUserId: 1, createdAt: -1 });

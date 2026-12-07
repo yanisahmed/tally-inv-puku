@@ -1,4 +1,5 @@
 import 'server-only';
+import { applyConnectionGuard } from '@/server/db/connection-guard';
 
 import { Schema, model, models, type InferSchemaType } from 'mongoose';
 
@@ -44,6 +45,8 @@ const customerLedgerEntrySchema = new Schema(
   },
   { timestamps: { createdAt: true, updatedAt: false }, collection: 'customerLedgerEntries' },
 );
+
+applyConnectionGuard(customerLedgerEntrySchema);
 
 customerLedgerEntrySchema.index({ businessId: 1, entryNumber: 1 }, { unique: true });
 // Prevents a source document from posting twice.

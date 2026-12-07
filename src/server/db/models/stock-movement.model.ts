@@ -1,4 +1,5 @@
 import 'server-only';
+import { applyConnectionGuard } from '@/server/db/connection-guard';
 
 import { Schema, model, models, type InferSchemaType } from 'mongoose';
 
@@ -55,6 +56,8 @@ const stockMovementSchema = new Schema(
   },
   { timestamps: { createdAt: true, updatedAt: false }, collection: 'stockMovements' },
 );
+
+applyConnectionGuard(stockMovementSchema);
 
 stockMovementSchema.index({ businessId: 1, productId: 1, createdAt: -1 });
 stockMovementSchema.index({ businessId: 1, sourceType: 1, sourceDocumentId: 1 });

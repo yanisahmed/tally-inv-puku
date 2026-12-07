@@ -1,4 +1,5 @@
 import 'server-only';
+import { applyConnectionGuard } from '@/server/db/connection-guard';
 
 import { Schema, model, models, type InferSchemaType } from 'mongoose';
 
@@ -28,6 +29,8 @@ const userSchema = new Schema(
   },
   { timestamps: { createdAt: true, updatedAt: true }, collection: 'users' },
 );
+
+applyConnectionGuard(userSchema);
 
 export type UserDocument = InferSchemaType<typeof userSchema>;
 
