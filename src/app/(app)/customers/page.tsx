@@ -62,6 +62,18 @@ export default function CustomersPage() {
     }
   }
 
+  async function restoreCustomer(customerId: string) {
+    setError(null);
+
+    try {
+      await api.patch(`/api/customers/${customerId}`, { isArchived: false });
+      await refetch();
+      router.refresh();
+    } catch (caught: unknown) {
+      setError(caught instanceof ApiRequestError ? caught.message : dictionary.common.saveFailed);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -163,6 +175,12 @@ export default function CustomersPage() {
                       </Button>
                     </Link>
                   )}
+
+                  {customer.isArchived ? (
+                    <Button size="sm" variant="ghost" onClick={() => restoreCustomer(customer.id)}>
+                      {dictionary.actions.restore}
+                    </Button>
+                  ) : null}
 
                   {customer.isArchived ? null : (
                     <Button
