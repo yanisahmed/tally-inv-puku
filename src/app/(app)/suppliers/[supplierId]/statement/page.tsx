@@ -1,19 +1,17 @@
-import { use } from 'react';
-
 import StatementView from '../../../statements/statement-view';
 import { defaultStatementPeriod } from '@/server/dates/statement-period';
 
 /** Printable supplier account statement. */
-export default function SupplierStatementPage({
+export default async function SupplierStatementPage({
   params,
 }: {
   params: Promise<{ supplierId: string }>;
 }) {
-  const { supplierId } = use(params);
+  const { supplierId } = await params;
 
   // The default period is resolved on the server so the client tree never has
   // to read the clock, which cannot be prerendered.
-  const period = defaultStatementPeriod();
+  const period = await defaultStatementPeriod();
 
   return (
     <StatementView
