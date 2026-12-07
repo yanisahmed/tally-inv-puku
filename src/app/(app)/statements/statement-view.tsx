@@ -40,6 +40,10 @@ interface StatementProps {
   backHref: string;
   /** Path back to the counterparty list. */
   backListHref: string;
+  /** Start of the default period, resolved on the server. */
+  initialFrom: string;
+  /** End of the default period, resolved on the server. */
+  initialTo: string;
 }
 
 /**
@@ -53,18 +57,16 @@ export default function StatementPage({
   partyLabel,
   backHref,
   backListHref,
+  initialFrom,
+  initialTo,
 }: StatementProps) {
   const dictionary = useDictionary();
 
-  const today = new Date();
-  const defaultTo = today.toISOString().slice(0, 10);
-  const defaultFrom = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
-
-  const [from, setFrom] = useState(defaultFrom);
-  const [to, setTo] = useState(defaultTo);
-  const [applied, setApplied] = useState({ from: defaultFrom, to: defaultTo });
+  // The default period comes from the server because the current time cannot
+  // be read while the client tree is prerendered.
+  const [from, setFrom] = useState(initialFrom);
+  const [to, setTo] = useState(initialTo);
+  const [applied, setApplied] = useState({ from: initialFrom, to: initialTo });
 
   const { data, error, isLoading } = useQuery<StatementView>(
     (signal) =>

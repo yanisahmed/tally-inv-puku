@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 
@@ -14,10 +15,16 @@ import { readSessionToken } from '@/server/auth/session-cookie';
  * user can never reach another business's screens.
  *
  * The session lookup reads the current time to check whether the session has
- * expired, and the current time is not a value that can be prerendered. It is
- * therefore resolved inside a Suspense boundary so it is rendered per request.
+ * expired, and the current time is not a value that can be prerendered. The
+ * shell therefore opts into request-time rendering with `connection()` before
+ * that read, and it sits inside a Suspense boundary so the page can stream
+ * while the session is resolved.
  */
 async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
+  // Reading the clock during a prerender is an error, so the shell is marked
+  // as request-time before the session expiry check reads the current time.
+  await connection();
+
   const token = await readSessionToken();
 
   if (!token) {
