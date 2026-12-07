@@ -9,15 +9,23 @@ import { useQuery } from '@/hooks/use-query';
 import { api } from '@/lib/api-client';
 import { useDictionary } from '@/locales/provider';
 
-interface ProductResponse {
-  id: string;
-  name: string;
-  sku: string;
-  barcode: string | null;
-  unit: string;
-  purchaseCostMinor: number;
-  sellingPriceMinor: number;
-  lowStockThreshold: number;
+/**
+ * Product detail response.
+ *
+ * The endpoint wraps the record with its stock movements, so the product
+ * itself sits under `product`.
+ */
+interface ProductDetailResponse {
+  product: {
+    _id: unknown;
+    name: string;
+    sku: string;
+    barcode: string | null;
+    unit: string;
+    purchaseCostMinor: number;
+    sellingPriceMinor: number;
+    lowStockThreshold: number;
+  };
 }
 
 /** Product edit form. */
@@ -31,8 +39,8 @@ export default function EditProductPage({
   const router = useRouter();
   const [isSaved, setIsSaved] = useState(false);
 
-  const { data, error, isLoading } = useQuery<ProductResponse>(
-    (signal) => api.get<ProductResponse>(`/api/products/${productId}`, { signal }),
+  const { data, error, isLoading } = useQuery<ProductDetailResponse>(
+    (signal) => api.get<ProductDetailResponse>(`/api/products/${productId}`, { signal }),
     [productId],
   );
 
@@ -65,17 +73,19 @@ export default function EditProductPage({
     );
   }
 
+  const product = data.product;
+
   return (
     <ProductForm
       product={{
-        id: data.id,
-        name: data.name,
-        sku: data.sku,
-        barcode: data.barcode,
-        unit: data.unit,
-        purchaseCostMinor: data.purchaseCostMinor,
-        sellingPriceMinor: data.sellingPriceMinor,
-        lowStockThreshold: data.lowStockThreshold,
+        id: String(product._id),
+        name: product.name,
+        sku: product.sku,
+        barcode: product.barcode,
+        unit: product.unit,
+        purchaseCostMinor: product.purchaseCostMinor,
+        sellingPriceMinor: product.sellingPriceMinor,
+        lowStockThreshold: product.lowStockThreshold,
       }}
       title={dictionary.product.editTitle}
       hint={dictionary.product.editHint}
