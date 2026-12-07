@@ -336,6 +336,34 @@ export async function archiveProduct(
   });
 }
 
+/** Restore an archived product so it can be sold again. */
+export async function restoreProduct(
+  businessId: string,
+  productId: string,
+  createdBy: string,
+  requestId?: string | null,
+): Promise<void> {
+  const product = await ProductModel.findOneAndUpdate(
+    { _id: productId, businessId, isArchived: true },
+    { $set: { isArchived: false }, $inc: { version: 1 } },
+    { new: true },
+  ).lean<{ name: string } | null>();
+
+  if (!product) {
+    throw new NotFoundError('Product not found in this business.');
+  }
+
+  await recordAudit({
+    businessId,
+    actorUserId: createdBy,
+    action: 'product.restored',
+    entityType: 'product',
+    entityId: productId,
+    after: { name: product.name, isArchived: false },
+    requestId: requestId ?? null,
+  });
+}
+
 export interface ListProductsOptions {
   businessId: string;
   page: number;

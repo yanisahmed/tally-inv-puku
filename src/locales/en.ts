@@ -51,6 +51,9 @@ export const en = {
     confirmCancel: 'Confirm cancellation',
     confirmReturn: 'Confirm return',
     apply: 'Apply',
+    edit: 'Edit',
+    delete: 'Delete',
+    restore: 'Restore',
     signIn: 'Sign In',
     signUp: 'Sign Up',
     signOut: 'Sign Out',
@@ -131,6 +134,14 @@ export const en = {
     archived: 'Archived',
     notes: 'Notes',
     empty: 'Add your first product to begin recording sales and stock.',
+    editTitle: 'Edit product',
+    editHint: 'Stock is not changed here. Use Adjust Stock to move stock in or out.',
+    archiveTitle: 'Archive product',
+    archiveWarning:
+      'Archiving hides this product from the list and stops it being sold. Past sales and purchases keep referring to it, and it can be restored later.',
+    archiveConfirm: 'Archive product',
+    restoreHint: 'This product is archived. Restore it to sell it again.',
+    restoreProduct: 'Restore product',
   },
 
   units: {

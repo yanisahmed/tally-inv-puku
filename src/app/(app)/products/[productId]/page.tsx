@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { use, useState, type FormEvent } from 'react';
 
-import { LowStockIndicator } from '@/components/shared/financial';
+import { LowStockIndicator, StatusChip } from '@/components/shared/financial';
 import { QuantityInput, quantityValue } from '@/components/shared/quantity-input';
 import { Button, Card, Field, Input, Skeleton, Textarea } from '@/components/ui';
 import { useQuery } from '@/hooks/use-query';
@@ -60,8 +61,10 @@ export default function ProductDetailPage({
 }) {
   const { productId } = use(params);
   const dictionary = useDictionary();
+  const router = useRouter();
 
   const [isAdjusting, setIsAdjusting] = useState(false);
+  const [isArchiving, setIsArchiving] = useState(false);
   const [direction, setDirection] = useState<Direction>('in');
   const [quantity, setQuantity] = useState('');
   const [quantitySub, setQuantitySub] = useState('');
@@ -126,6 +129,36 @@ export default function ProductDetailPage({
     }
   }
 
+  async function submitArchive(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setIsSubmitting(true);
+
+    try {
+      await api.delete(`/api/products/${productId}`);
+      setIsArchiving(false);
+      router.push('/products');
+      router.refresh();
+    } catch (caught: unknown) {
+      setError(caught instanceof ApiRequestError ? caught.message : dictionary.common.saveFailed);
+      setIsSubmitting(false);
+    }
+  }
+
+  async function submitRestore() {
+    setError(null);
+    setIsSubmitting(true);
+
+    try {
+      await api.patch(`/api/products/${productId}`, { isArchived: false });
+      await refetch();
+    } catch (caught: unknown) {
+      setError(caught instanceof ApiRequestError ? caught.message : dictionary.common.saveFailed);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -140,14 +173,36 @@ export default function ProductDetailPage({
           </p>
         </div>
 
-        {isLow ? (
-          <LowStockIndicator
-            quantity={product.stockQuantity}
-            threshold={product.lowStockThreshold}
-            unit={product.unit}
-          />
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {product.isArchived ? (
+            <StatusChip kind="cancelled" label={dictionary.product.archived} />
+          ) : isLow ? (
+            <LowStockIndicator
+              quantity={product.stockQuantity}
+              threshold={product.lowStockThreshold}
+              unit={product.unit}
+            />
+          ) : null}
+        </div>
       </header>
+
+      {product.isArchived ? (
+        <Card className="flex flex-col gap-3 border-warning/30">
+          <p className="text-sm text-muted-foreground">{dictionary.product.restoreHint}</p>
+
+          {error ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {error}
+            </p>
+          ) : null}
+
+          <div className="flex gap-2">
+            <Button type="button" disabled={isSubmitting} onClick={submitRestore}>
+              {dictionary.product.restoreProduct}
+            </Button>
+          </div>
+        </Card>
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="flex flex-col gap-1 p-4">
@@ -189,10 +244,50 @@ export default function ProductDetailPage({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => setIsAdjusting((open) => !open)}>
-          {dictionary.actions.adjustStock}
-        </Button>
+        {product.isArchived ? null : (
+          <Button size="sm" onClick={() => setIsAdjusting((open) => !open)}>
+            {dictionary.actions.adjustStock}
+          </Button>
+        )}
+
+        {product.isArchived ? null : (
+          <>
+            <Link href={`/products/${productId}/edit`}>
+              <Button size="sm" variant="outline">
+                {dictionary.actions.edit}
+              </Button>
+            </Link>
+
+            <Button size="sm" variant="outline" onClick={() => setIsArchiving(true)}>
+              {dictionary.actions.delete}
+            </Button>
+          </>
+        )}
       </div>
+
+      {isArchiving ? (
+        <Card className="flex flex-col gap-3 border-destructive/30">
+          <h2 className="text-base font-semibold">{dictionary.product.archiveTitle}</h2>
+          <p className="text-sm text-muted-foreground">{dictionary.product.archiveWarning}</p>
+
+          {error ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {error}
+            </p>
+          ) : null}
+
+          <form className="flex flex-col gap-3" onSubmit={submitArchive}>
+            <div className="flex gap-2">
+              <Button type="submit" variant="destructive" disabled={isSubmitting}>
+                {dictionary.product.archiveConfirm}
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setIsArchiving(false)}>
+                {dictionary.actions.cancel}
+              </Button>
+            </div>
+          </form>
+        </Card>
+      ) : null}
 
       {isAdjusting ? (
         <Card className="flex flex-col gap-3">

@@ -29,7 +29,9 @@ if (!available) {
 const { createSale, cancelSale, returnSaleItems } = await import('@/server/services/sale-service');
 const { createPurchase } = await import('@/server/services/purchase-service');
 const { createPayment } = await import('@/server/services/payment-service');
-const { createProduct } = await import('@/server/services/product-service');
+const { createProduct, updateProduct, archiveProduct, restoreProduct } = await import(
+  '@/server/services/product-service'
+);
 const { createCustomer } = await import('@/server/services/customer-service');
 const { createSupplier } = await import('@/server/services/supplier-service');
 
@@ -627,5 +629,107 @@ describeIfAvailable('posting services', () => {
     // The owning business still sees its own product.
     const owned = await ProductModel.findById(product.id).lean();
     expect(owned?.sku).toBe(product.sku);
+  });
+
+  it('updates the details of a product', async () => {
+    const product = await seedProduct();
+
+    const updated = await updateProduct({
+      businessId,
+      createdBy: userId,
+      productId: product.id,
+      name: 'Soybean Oil 5L (Premium)',
+      sellingPriceMinor: 105_000,
+      purchaseCostMinor: 85_000,
+      barcode: '1234567890',
+      unit: 'litre',
+      lowStockThreshold: 5,
+      requestId: 'req-test',
+    });
+
+    expect(updated.name).toBe('Soybean Oil 5L (Premium)');
+    expect(updated.sellingPriceMinor).toBe(105_000);
+    expect(updated.purchaseCostMinor).toBe(85_000);
+    expect(updated.barcode).toBe('1234567890');
+    expect(updated.unit).toBe('litre');
+
+    const stored = await ProductModel.findById(product.id).lean();
+    expect(stored?.name).toBe('Soybean Oil 5L (Premium)');
+    expect(stored?.sellingPriceMinor).toBe(105_000);
+  });
+
+  it('never changes the stock when a product is updated', async () => {
+    const product = await seedProduct();
+
+    await updateProduct({
+      businessId,
+      createdBy: userId,
+      productId: product.id,
+      name: 'Renamed Oil',
+      requestId: 'req-test',
+    });
+
+    const stored = await ProductModel.findById(product.id).lean();
+    expect(stored?.stockQuantity).toBe(20_000);
+    expect(stored?.name).toBe('Renamed Oil');
+  });
+
+  it('refuses to update a product of another business', async () => {
+    const product = await seedProduct();
+
+    const otherBusiness = await BusinessModel.create({
+      name: 'Other Store',
+      ownerName: 'Someone Else',
+      phone: '01800000001',
+      currency: 'BDT',
+      timezone: 'Asia/Dhaka',
+      status: 'active',
+    });
+
+    await expect(
+      updateProduct({
+        businessId: otherBusiness._id as unknown as string,
+        createdBy: userId,
+        productId: product.id,
+        name: 'Hijacked',
+        requestId: 'req-test',
+      }),
+    ).rejects.toThrow();
+
+    const stored = await ProductModel.findById(product.id).lean();
+    expect(stored?.name).toBe(product.name);
+  });
+
+  it('archives a product and keeps it readable for history', async () => {
+    const product = await seedProduct();
+
+    await archiveProduct(businessId, product.id, userId, 'req-test');
+
+    const stored = await ProductModel.findById(product.id).lean();
+    expect(stored?.isArchived).toBe(true);
+
+    // The product is still there, so past sales keep referring to it.
+    expect(await ProductModel.findById(product.id).lean()).not.toBeNull();
+  });
+
+  it('restores an archived product', async () => {
+    const product = await seedProduct();
+
+    await archiveProduct(businessId, product.id, userId, 'req-test');
+    await restoreProduct(businessId, product.id, userId, 'req-test');
+
+    const stored = await ProductModel.findById(product.id).lean();
+    expect(stored?.isArchived).toBe(false);
+  });
+
+  it('refuses to restore a product that is not archived', async () => {
+    const product = await seedProduct();
+
+    await expect(
+      restoreProduct(businessId, product.id, userId, 'req-test'),
+    ).rejects.toThrow();
+
+    const stored = await ProductModel.findById(product.id).lean();
+    expect(stored?.isArchived).toBe(false);
   });
 });

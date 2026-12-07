@@ -118,7 +118,12 @@ export default function ProductsPage() {
               return (
                 <li key={product.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{product.name}</p>
+                    <Link
+                      href={`/products/${product.id}`}
+                      className="text-sm font-medium underline-offset-4 hover:underline"
+                    >
+                      {product.name}
+                    </Link>
                     <p className="text-xs text-muted-foreground">
                       {product.sku} · {formatMoney(product.sellingPriceMinor, 'en')}
                     </p>
@@ -137,6 +142,14 @@ export default function ProductsPage() {
                         unit={product.unit}
                       />
                     ) : null}
+
+                    {product.isArchived ? null : (
+                      <Link href={`/products/${product.id}/edit`}>
+                        <Button size="sm" variant="ghost">
+                          {dictionary.actions.edit}
+                        </Button>
+                      </Link>
+                    )}
                   </div>
                 </li>
               );
