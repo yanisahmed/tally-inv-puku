@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { use } from 'react';
+import { useRouter } from 'next/navigation';
+import { use, useState, type FormEvent } from 'react';
 
 import { BalanceSummary, StatusChip } from '@/components/shared/financial';
 import { Button, Card, EmptyState, Skeleton } from '@/components/ui';
 import { useQuery } from '@/hooks/use-query';
-import { api } from '@/lib/api-client';
+import { ApiRequestError, api } from '@/lib/api-client';
 import { formatMoney } from '@/lib/format';
 import { useDictionary } from '@/locales/provider';
 
@@ -28,6 +29,7 @@ interface SupplierLedgerView {
     outstandingBalanceMinor: number;
     totalPurchasedMinor: number;
     totalPaidMinor: number;
+    isArchived: boolean;
   };
   entries: SupplierLedgerEntry[];
   page: number;
@@ -35,7 +37,7 @@ interface SupplierLedgerView {
   totalPages: number;
 }
 
-/** Supplier ledger. */
+/** Supplier ledger with the edit, archive and restore actions. */
 export default function SupplierLedgerPage({
   params,
 }: {
@@ -43,17 +45,52 @@ export default function SupplierLedgerPage({
 }) {
   const { supplierId } = use(params);
   const dictionary = useDictionary();
+  const router = useRouter();
 
-  const { data, error, isLoading } = useQuery<SupplierLedgerView>(
+  const [isArchiving, setIsArchiving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { data, error: loadError, isLoading, refetch } = useQuery<SupplierLedgerView>(
     (signal) => api.get<SupplierLedgerView>(`/api/suppliers/${supplierId}/ledger`, { signal }),
     [supplierId],
   );
 
-  if (error) {
+  async function submitArchive(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setIsSubmitting(true);
+
+    try {
+      await api.delete(`/api/suppliers/${supplierId}`);
+      setIsArchiving(false);
+      router.push('/suppliers');
+      router.refresh();
+    } catch (caught: unknown) {
+      setError(caught instanceof ApiRequestError ? caught.message : dictionary.common.saveFailed);
+      setIsSubmitting(false);
+    }
+  }
+
+  async function submitRestore() {
+    setError(null);
+    setIsSubmitting(true);
+
+    try {
+      await api.patch(`/api/suppliers/${supplierId}`, { isArchived: false });
+      await refetch();
+    } catch (caught: unknown) {
+      setError(caught instanceof ApiRequestError ? caught.message : dictionary.common.saveFailed);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  if (loadError) {
     return (
       <Card className="p-6">
         <p role="alert" className="text-sm font-medium text-destructive">
-          {error.message}
+          {loadError.message}
         </p>
       </Card>
     );
@@ -68,16 +105,18 @@ export default function SupplierLedgerPage({
     );
   }
 
+  const { supplier, entries } = data;
+
   return (
     <div className="flex flex-col gap-4">
       <BalanceSummary
-        name={data.supplier.name}
-        phone={data.supplier.phone}
+        name={supplier.name}
+        phone={supplier.phone}
         outstandingLabel={dictionary.purchase.payable}
-        outstandingMinor={data.supplier.outstandingBalanceMinor}
+        outstandingMinor={supplier.outstandingBalanceMinor}
         secondary={[
-          { label: dictionary.ledger.totalBilled, valueMinor: data.supplier.totalPurchasedMinor },
-          { label: dictionary.ledger.totalPaid, valueMinor: data.supplier.totalPaidMinor },
+          { label: dictionary.ledger.totalBilled, valueMinor: supplier.totalPurchasedMinor },
+          { label: dictionary.ledger.totalPaid, valueMinor: supplier.totalPaidMinor },
         ]}
         actions={
           <Link
@@ -89,14 +128,76 @@ export default function SupplierLedgerPage({
         }
       />
 
+      {supplier.isArchived ? (
+        <Card className="flex flex-col gap-3 border-warning/30">
+          <p className="text-sm text-muted-foreground">{dictionary.supplier.restoreHint}</p>
+
+          {error ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {error}
+            </p>
+          ) : null}
+
+          <div className="flex gap-2">
+            <Button type="button" disabled={isSubmitting} onClick={submitRestore}>
+              {dictionary.supplier.restoreSupplier}
+            </Button>
+          </div>
+        </Card>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {supplier.isArchived ? (
+          <StatusChip kind="cancelled" label={dictionary.supplier.archived} />
+        ) : null}
+
+        {supplier.isArchived ? null : (
+          <>
+            <Link href={`/suppliers/${supplierId}/edit`}>
+              <Button size="sm" variant="outline">
+                {dictionary.actions.edit}
+              </Button>
+            </Link>
+
+            <Button size="sm" variant="outline" onClick={() => setIsArchiving(true)}>
+              {dictionary.actions.delete}
+            </Button>
+          </>
+        )}
+      </div>
+
+      {isArchiving ? (
+        <Card className="flex flex-col gap-3 border-destructive/30">
+          <h2 className="text-base font-semibold">{dictionary.supplier.archiveTitle}</h2>
+          <p className="text-sm text-muted-foreground">{dictionary.supplier.archiveWarning}</p>
+
+          {error ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {error}
+            </p>
+          ) : null}
+
+          <form className="flex flex-col gap-3" onSubmit={submitArchive}>
+            <div className="flex gap-2">
+              <Button type="submit" variant="destructive" disabled={isSubmitting}>
+                {dictionary.supplier.archiveConfirm}
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setIsArchiving(false)}>
+                {dictionary.actions.cancel}
+              </Button>
+            </div>
+          </form>
+        </Card>
+      ) : null}
+
       <Card className="overflow-hidden p-0">
-        {data.entries.length === 0 ? (
+        {entries.length === 0 ? (
           <div className="p-4">
             <EmptyState title={dictionary.ledger.title} />
           </div>
         ) : (
           <ul className="divide-y divide-border">
-            {data.entries.map((entry) => (
+            {entries.map((entry) => (
               <li key={entry.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{entry.notes ?? entry.entryType}</p>

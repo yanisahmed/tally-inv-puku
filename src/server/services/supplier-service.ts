@@ -135,9 +135,37 @@ export async function createSupplier(input: CreateSupplierInput): Promise<Suppli
   });
 }
 
-export async function updateSupplier(
-  input: CreateSupplierInput & { supplierId: string },
-): Promise<SupplierSummary> {
+/**
+ * Fields a supplier update may change.
+ *
+ * The opening payable and the balance projection are never included: the
+ * opening payable is a ledger posting and the balance only moves through a
+ * purchase, a payment or a return.
+ */
+export interface UpdateSupplierInput {
+  businessId: string;
+  createdBy: string;
+  supplierId: string;
+  name?: string;
+  phone?: string;
+  address?: string | null;
+  notes?: string | null;
+  requestId?: string | null;
+}
+
+export async function updateSupplier(input: UpdateSupplierInput): Promise<SupplierSummary> {
+  if (input.name !== undefined && input.name.trim().length === 0) {
+    throw new ValidationError('A supplier name is required.', [
+      { field: 'name', message: 'Enter the supplier name.' },
+    ]);
+  }
+
+  if (input.phone !== undefined && input.phone.trim().length === 0) {
+    throw new ValidationError('A phone number is required.', [
+      { field: 'phone', message: 'Enter a phone number.' },
+    ]);
+  }
+
   const update: Record<string, unknown> = {};
 
   if (input.name !== undefined) update.name = input.name.trim();
@@ -168,6 +196,12 @@ export async function updateSupplier(
   return toSupplierSummary(supplier);
 }
 
+/**
+ * Archive a supplier.
+ *
+ * The supplier is archived rather than deleted so that past purchases and
+ * payments keep referring to them. It can be restored later.
+ */
 export async function archiveSupplier(
   businessId: string,
   supplierId: string,
@@ -195,6 +229,34 @@ export async function archiveSupplier(
   });
 }
 
+/** Restore an archived supplier so they can be billed again. */
+export async function restoreSupplier(
+  businessId: string,
+  supplierId: string,
+  createdBy: string,
+  requestId?: string | null,
+): Promise<void> {
+  const supplier = await SupplierModel.findOneAndUpdate(
+    { _id: supplierId, businessId, isArchived: true },
+    { $set: { isArchived: false }, $inc: { version: 1 } },
+    { new: true },
+  ).lean<{ name: string } | null>();
+
+  if (!supplier) {
+    throw new NotFoundError('Supplier not found in this business.');
+  }
+
+  await recordAudit({
+    businessId,
+    actorUserId: createdBy,
+    action: 'supplier.restored',
+    entityType: 'supplier',
+    entityId: supplierId,
+    after: { name: supplier.name, isArchived: false },
+    requestId: requestId ?? null,
+  });
+}
+
 export interface ListSuppliersOptions {
   businessId: string;
   page: number;
@@ -202,6 +264,7 @@ export interface ListSuppliersOptions {
   search?: string;
   outstandingStatus?: 'has_due' | 'settled';
   sort?: 'name' | 'balance' | 'updatedAt';
+  status?: 'active' | 'archived' | 'all';
 }
 
 export async function listSuppliers(options: ListSuppliersOptions): Promise<{
@@ -211,7 +274,15 @@ export async function listSuppliers(options: ListSuppliersOptions): Promise<{
   total: number;
   totalPages: number;
 }> {
-  const filter: Record<string, unknown> = { businessId: options.businessId, isArchived: false };
+  const filter: Record<string, unknown> = { businessId: options.businessId };
+
+  // The list shows active suppliers by default; an archived supplier stays
+  // reachable through the archived filter so it can be restored.
+  if (options.status && options.status !== 'all') {
+    filter.isArchived = options.status === 'archived';
+  } else if (!options.status) {
+    filter.isArchived = false;
+  }
 
   if (options.search) {
     const escaped = options.search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

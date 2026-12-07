@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { LowStockIndicator, StatusChip } from '@/components/shared/financial';
 import { Button, Card, EmptyState, Input, Skeleton } from '@/components/ui';
 import { useQuery } from '@/hooks/use-query';
-import { api } from '@/lib/api-client';
+import { ApiRequestError, api } from '@/lib/api-client';
 import { formatMoney, formatQuantity } from '@/lib/format';
 import { useDictionary } from '@/locales/provider';
 
@@ -33,12 +34,16 @@ interface ProductsResponse {
 /** Product list with search and stock-status filtering. */
 export default function ProductsPage() {
   const dictionary = useDictionary();
+  const router = useRouter();
   const [search, setSearch] = useState('');
   const [stockStatus, setStockStatus] = useState('');
+  const [status, setStatus] = useState<'active' | 'archived'>('active');
+  const [pendingArchiveId, setPendingArchiveId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const { data, error, isLoading } = useQuery<ProductsResponse>(
+  const { data, error: loadError, isLoading, refetch } = useQuery<ProductsResponse>(
     (signal) => {
-      const params = new URLSearchParams({ limit: '25' });
+      const params = new URLSearchParams({ limit: '25', status });
 
       if (search) {
         params.set('search', search);
@@ -50,10 +55,23 @@ export default function ProductsPage() {
 
       return api.get<ProductsResponse>(`/api/products?${params.toString()}`, { signal });
     },
-    [search, stockStatus],
+    [search, stockStatus, status],
   );
 
   const products = data?.items ?? [];
+
+  async function archiveProduct(productId: string) {
+    setError(null);
+
+    try {
+      await api.delete(`/api/products/${productId}`);
+      setPendingArchiveId(null);
+      await refetch();
+      router.refresh();
+    } catch (caught: unknown) {
+      setError(caught instanceof ApiRequestError ? caught.message : dictionary.common.saveFailed);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -87,11 +105,26 @@ export default function ProductsPage() {
             <option value="low">{dictionary.status.low}</option>
             <option value="out">{dictionary.status.out}</option>
           </select>
+          <select
+            value={status}
+            onChange={(event) => setStatus(event.target.value as 'active' | 'archived')}
+            aria-label={dictionary.product.archived}
+            className="h-11 rounded-lg border border-border bg-surface px-3 text-sm"
+          >
+            <option value="active">{dictionary.status.active}</option>
+            <option value="archived">{dictionary.product.archived}</option>
+          </select>
         </div>
+
+        {loadError ? (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {loadError.message}
+          </p>
+        ) : null}
 
         {error ? (
           <p role="alert" className="text-sm font-medium text-destructive">
-            {error.message}
+            {error}
           </p>
         ) : null}
 
@@ -143,6 +176,12 @@ export default function ProductsPage() {
                       />
                     ) : null}
 
+                    <Link href={`/products/${product.id}`}>
+                      <Button size="sm" variant="ghost">
+                        {dictionary.actions.view}
+                      </Button>
+                    </Link>
+
                     {product.isArchived ? null : (
                       <Link href={`/products/${product.id}/edit`}>
                         <Button size="sm" variant="ghost">
@@ -150,7 +189,35 @@ export default function ProductsPage() {
                         </Button>
                       </Link>
                     )}
+
+                    {product.isArchived ? null : (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setPendingArchiveId(product.id)}
+                      >
+                        {dictionary.actions.delete}
+                      </Button>
+                    )}
                   </div>
+
+                  {pendingArchiveId === product.id ? (
+                    <div className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-destructive/25 bg-destructive-soft px-3 py-2">
+                      <p className="flex-1 text-sm font-medium text-destructive">
+                        {dictionary.product.archiveTitle}
+                      </p>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => archiveProduct(product.id)}
+                      >
+                        {dictionary.product.archiveConfirm}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setPendingArchiveId(null)}>
+                        {dictionary.actions.cancel}
+                      </Button>
+                    </div>
+                  ) : null}
                 </li>
               );
             })}

@@ -35,7 +35,12 @@ const { createProduct, updateProduct, archiveProduct, restoreProduct } = await i
 const { createCustomer, updateCustomer, archiveCustomer, restoreCustomer } = await import(
   '@/server/services/customer-service'
 );
-const { createSupplier } = await import('@/server/services/supplier-service');
+const {
+  createSupplier,
+  updateSupplier,
+  archiveSupplier,
+  restoreSupplier,
+} = await import('@/server/services/supplier-service');
 
 const { ProductModel } = await import('@/server/db/models/product.model');
 const { SaleModel } = await import('@/server/db/models/sale.model');
@@ -833,6 +838,107 @@ describeIfAvailable('posting services', () => {
     ).rejects.toThrow();
 
     const stored = await CustomerModel.findById(customer.id).lean();
+    expect(stored?.isArchived).toBe(false);
+  });
+
+  it('updates the details of a supplier', async () => {
+    const supplier = await seedSupplier();
+
+    const updated = await updateSupplier({
+      businessId,
+      createdBy: userId,
+      supplierId: supplier.id,
+      name: 'Delta Foods Limited',
+      phone: '01700000000',
+      address: 'Gulshan, Dhaka',
+      notes: 'Delivers on Tuesdays',
+      requestId: 'req-test',
+    });
+
+    expect(updated.name).toBe('Delta Foods Limited');
+    expect(updated.phone).toBe('01700000000');
+    expect(updated.address).toBe('Gulshan, Dhaka');
+    expect(updated.notes).toBe('Delivers on Tuesdays');
+
+    const stored = await SupplierModel.findById(supplier.id).lean();
+    expect(stored?.name).toBe('Delta Foods Limited');
+    expect(stored?.phone).toBe('01700000000');
+  });
+
+  it('never changes the payable when a supplier is updated', async () => {
+    const supplier = await seedSupplier(70_000);
+
+    await updateSupplier({
+      businessId,
+      createdBy: userId,
+      supplierId: supplier.id,
+      name: 'Renamed Supplier',
+      requestId: 'req-test',
+    });
+
+    const stored = await SupplierModel.findById(supplier.id).lean();
+    expect(stored?.outstandingBalanceMinor).toBe(70_000);
+    expect(stored?.openingBalanceMinor).toBe(70_000);
+    expect(stored?.name).toBe('Renamed Supplier');
+  });
+
+  it('refuses to update a supplier of another business', async () => {
+    const supplier = await seedSupplier();
+
+    const otherBusiness = await BusinessModel.create({
+      name: 'Other Store',
+      ownerName: 'Someone Else',
+      phone: '01800000001',
+      currency: 'BDT',
+      timezone: 'Asia/Dhaka',
+      status: 'active',
+    });
+
+    await expect(
+      updateSupplier({
+        businessId: otherBusiness._id as unknown as string,
+        createdBy: userId,
+        supplierId: supplier.id,
+        name: 'Hijacked',
+        requestId: 'req-test',
+      }),
+    ).rejects.toThrow();
+
+    const stored = await SupplierModel.findById(supplier.id).lean();
+    expect(stored?.name).toBe(supplier.name);
+  });
+
+  it('archives a supplier and keeps it readable for history', async () => {
+    const supplier = await seedSupplier(60_000);
+
+    await archiveSupplier(businessId, supplier.id, userId, 'req-test');
+
+    const stored = await SupplierModel.findById(supplier.id).lean();
+    expect(stored?.isArchived).toBe(true);
+
+    // The supplier is still there, so past purchases keep referring to them.
+    expect(await SupplierModel.findById(supplier.id).lean()).not.toBeNull();
+    expect(stored?.outstandingBalanceMinor).toBe(60_000);
+  });
+
+  it('restores an archived supplier', async () => {
+    const supplier = await seedSupplier();
+
+    await archiveSupplier(businessId, supplier.id, userId, 'req-test');
+    await restoreSupplier(businessId, supplier.id, userId, 'req-test');
+
+    const stored = await SupplierModel.findById(supplier.id).lean();
+    expect(stored?.isArchived).toBe(false);
+  });
+
+  it('refuses to restore a supplier that is not archived', async () => {
+    const supplier = await seedSupplier();
+
+    await expect(
+      restoreSupplier(businessId, supplier.id, userId, 'req-test'),
+    ).rejects.toThrow();
+
+    const stored = await SupplierModel.findById(supplier.id).lean();
     expect(stored?.isArchived).toBe(false);
   });
 });

@@ -160,6 +160,21 @@ export const en = {
     restoreCustomer: 'Restore customer',
   },
 
+  supplier: {
+    name: 'Supplier name',
+    notes: 'Notes',
+    archived: 'Archived',
+    empty: 'Add your first supplier to start recording purchases and payables.',
+    editTitle: 'Edit supplier',
+    editHint: 'The payable is not changed here. It moves through purchases, payments and returns.',
+    archiveTitle: 'Archive supplier',
+    archiveWarning:
+      'Archiving hides this supplier from the list and stops new purchases being recorded against them. Past purchases and payments keep referring to them, and they can be restored later.',
+    archiveConfirm: 'Archive supplier',
+    restoreHint: 'This supplier is archived. Restore them to record new purchases or payments.',
+    restoreSupplier: 'Restore supplier',
+  },
+
   units: {
     piece: 'Piece',
     kg: 'Kilogram',
