@@ -66,7 +66,7 @@ export interface ProductFormProps {
     lowStockThreshold: number;
   } | null;
   /** Called after the product is saved. */
-  onSaved?: (productId: string) => void;
+  onSaved?: (productId: string) => void | Promise<void>;
   /** Called when the form is cancelled. */
   onCancel?: () => void;
   /** Heading shown above the form. */
@@ -168,7 +168,7 @@ export function ProductForm({
 
       if (product) {
         const updated = await api.patch<{ id: string }>(`/api/products/${product.id}`, shared);
-        onSaved?.(updated?.id ?? product.id);
+        await onSaved?.(updated?.id ?? product.id);
       } else {
         const created = await api.post<{ id: string }>(
           '/api/products',
@@ -180,7 +180,7 @@ export function ProductForm({
           },
           { idempotencyKey: newIdempotencyKey() },
         );
-        onSaved?.(created?.id ?? '');
+        await onSaved?.(created?.id ?? '');
       }
     } catch (caught: unknown) {
       if (caught instanceof ApiRequestError) {

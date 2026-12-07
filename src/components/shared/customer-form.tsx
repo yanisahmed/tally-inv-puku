@@ -33,7 +33,7 @@ export interface CustomerFormProps {
     openingBalanceMinor: number;
   } | null;
   /** Called after the customer is saved. */
-  onSaved?: (customerId: string) => void;
+  onSaved?: (customerId: string) => void | Promise<void>;
   /** Called when the form is cancelled. */
   onCancel?: () => void;
   /** Heading shown above the form. */
@@ -98,7 +98,7 @@ export function CustomerForm({
           notes: form.notes || null,
         });
 
-        onSaved?.(updated?.id ?? customer.id);
+        await onSaved?.(updated?.id ?? customer.id);
       } else {
         const created = await api.post<{ id: string }>('/api/customers', {
           name: form.name,
@@ -109,7 +109,7 @@ export function CustomerForm({
           openingBalanceMinor: Math.round(Number.parseFloat(form.openingBalance || '0') * 100),
         });
 
-        onSaved?.(created?.id ?? '');
+        await onSaved?.(created?.id ?? '');
       }
     } catch (caught: unknown) {
       if (caught instanceof ApiRequestError) {

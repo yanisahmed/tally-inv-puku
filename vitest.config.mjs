@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
  * native binding, which is unavailable on this platform/Node combination.
  * Keeping the config as `.mjs` avoids the native bundler path entirely.
  */
-export default {
+const vitestConfig = {
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -33,3 +33,5 @@ export default {
     testTimeout: 20_000,
   },
 };
+
+export default vitestConfig;

@@ -33,7 +33,7 @@ export interface SupplierFormProps {
     openingBalanceMinor: number;
   } | null;
   /** Called after the supplier is saved. */
-  onSaved?: (supplierId: string) => void;
+  onSaved?: (supplierId: string) => void | Promise<void>;
   /** Called when the form is cancelled. */
   onCancel?: () => void;
   /** Heading shown above the form. */
@@ -98,7 +98,7 @@ export function SupplierForm({
           notes: form.notes || null,
         });
 
-        onSaved?.(updated?.id ?? supplier.id);
+        await onSaved?.(updated?.id ?? supplier.id);
       } else {
         const created = await api.post<{ id: string }>('/api/suppliers', {
           name: form.name,
@@ -109,7 +109,7 @@ export function SupplierForm({
           openingBalanceMinor: Math.round(Number.parseFloat(form.openingBalance || '0') * 100),
         });
 
-        onSaved?.(created?.id ?? '');
+        await onSaved?.(created?.id ?? '');
       }
     } catch (caught: unknown) {
       if (caught instanceof ApiRequestError) {

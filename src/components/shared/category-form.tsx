@@ -19,8 +19,13 @@ export interface CategoryFormProps {
     id: string;
     name: string;
   } | null;
-  /** Called after the category is saved. */
-  onSaved?: (categoryId: string) => void;
+  /**
+   * Called after the category is saved.
+   *
+   * The callback may be asynchronous; the form waits for it, so a parent that
+   * reloads the record can finish before the success state is shown.
+   */
+  onSaved?: (categoryId: string) => void | Promise<void>;
   /** Called when the form is cancelled. */
   onCancel?: () => void;
   /** Heading shown above the form. */
@@ -55,10 +60,10 @@ export function CategoryForm({
     try {
       if (category) {
         const updated = await api.patch<{ id: string }>(`/api/categories/${category.id}`, { name });
-        onSaved?.(updated?.id ?? category.id);
+        await onSaved?.(updated?.id ?? category.id);
       } else {
         const created = await api.post<{ id: string }>('/api/categories', { name });
-        onSaved?.(created?.id ?? '');
+        await onSaved?.(created?.id ?? '');
       }
     } catch (caught: unknown) {
       if (caught instanceof ApiRequestError) {
