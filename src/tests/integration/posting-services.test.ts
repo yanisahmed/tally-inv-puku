@@ -210,6 +210,55 @@ describeIfAvailable('posting services', () => {
     expect(payments[0].amountMinor).toBe(190_000);
   });
 
+  it('keeps the name of a walk-in customer on the sale', async () => {
+    const product = await seedProduct();
+
+    const sale = await createSale({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      customerId: null,
+      customerName: 'Walk-in Buyer',
+      paymentMode: 'cash',
+      paymentMethod: 'cash',
+      paidMinor: 190_000,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitPriceMinor: 95_000, discountMinor: 0 }],
+      idempotencyKey: 'sale-walkin-name-1',
+      requestId: 'req-test',
+    });
+
+    const stored = await SaleModel.findById(sale.saleId).lean();
+
+    expect(stored?.customerId).toBeNull();
+    expect(stored?.customerNameSnapshot).toBe('Walk-in Buyer');
+  });
+
+  it('takes the name of a named customer from the customer record', async () => {
+    const product = await seedProduct();
+    const customer = await seedCustomer();
+
+    const sale = await createSale({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      customerId: customer.id,
+      // A name typed on the sale does not replace the record's name.
+      customerName: 'Some Other Name',
+      paymentMode: 'cash',
+      paymentMethod: 'cash',
+      paidMinor: 190_000,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitPriceMinor: 95_000, discountMinor: 0 }],
+      idempotencyKey: 'sale-customer-name-1',
+      requestId: 'req-test',
+    });
+
+    const stored = await SaleModel.findById(sale.saleId).lean();
+
+    expect(stored?.customerNameSnapshot).toBe(customer.name);
+  });
+
   it('posts a credit sale and writes one customer ledger debit (T02)', async () => {
     const product = await seedProduct();
     const customer = await seedCustomer();

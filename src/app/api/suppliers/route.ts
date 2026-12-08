@@ -23,6 +23,7 @@ const createBodySchema = z
   .object({
     name: z.string().trim().min(1, 'Supplier name is required.').max(160),
     phone: phoneSchema,
+    locale: z.enum(['en', 'bn']).nullish(),
     address: z.string().trim().max(240).nullish(),
     notes: noteSchema,
     openingBalanceMinor: minorAmountSchema.default(0),
@@ -57,6 +58,7 @@ export const POST = withErrorHandling(async (request: Request) => {
     businessDate: businessDateToUtcStart(resolveBusinessDate(body.businessDate)),
     name: body.name,
     phone: body.phone,
+    locale: body.locale ?? null,
     address: body.address ?? null,
     notes: body.notes ?? null,
     openingBalanceMinor: body.openingBalanceMinor,

@@ -51,6 +51,13 @@ const saleSchema = new Schema(
 
     customerId: { type: Schema.Types.ObjectId, default: null, index: true },
 
+    // The name of the customer at the time of the sale.
+    //
+    // A named customer is snapshotted so the receipt still reads correctly if
+    // the customer record is renamed later. A walk-in sale has no customer
+    // record, so the name typed on the sale is kept here instead.
+    customerNameSnapshot: { type: String, default: null, trim: true, maxlength: 160 },
+
     lines: { type: [saleLineSchema], required: true },
 
     subtotalMinor: { type: Number, required: true, min: 0 },

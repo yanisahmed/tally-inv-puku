@@ -73,7 +73,10 @@ export default function NewSalePage() {
   const [search, setSearch] = useState('');
   const [lines, setLines] = useState<SaleLine[]>([]);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('cash');
+  // The chosen customer record, or empty for a walk-in customer.
   const [customerId, setCustomerId] = useState('');
+  // The name of a walk-in customer, used when there is no customer record.
+  const [walkInName, setWalkInName] = useState('');
   const [paidMinor, setPaidMinor] = useState('');
   const [notes, setNotes] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
@@ -168,10 +171,16 @@ export default function NewSalePage() {
       return;
     }
 
+    // A customer is required for a credit or partial sale, because the money
+    // is owed by somebody.
     if (paymentMode !== 'cash' && !customerId) {
-      setFormError(dictionary.sale.customer);
+      setFormError(dictionary.sale.customerRequired);
       return;
     }
+
+    // A walk-in customer has no record. The name is optional, because the
+    // merchant may not know it, but it is kept on the sale when given.
+    const isWalkIn = customerId === '';
 
     setIsSubmitting(true);
 
@@ -182,6 +191,7 @@ export default function NewSalePage() {
           paymentMode,
           paymentMethod: paymentMode === 'credit' ? null : 'cash',
           customerId: customerId || null,
+          customerName: isWalkIn ? walkInName.trim() || null : null,
           paidMinor: totals.paidMinor,
           notes: notes || null,
           lines: lines.map((line) => ({
@@ -239,6 +249,42 @@ export default function NewSalePage() {
           {formError}
         </p>
       ) : null}
+
+      <Card className="flex flex-col gap-3">
+        <Field label={dictionary.sale.customer} htmlFor="customer">
+          <select
+            id="customer"
+            value={customerId}
+            onChange={(event) => {
+              setCustomerId(event.target.value);
+              setFieldErrors((current) => ({ ...current, customerId: [] }));
+            }}
+            className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm"
+          >
+            <option value="">{dictionary.sale.walkInCustomer}</option>
+            {customersQuery.data?.items.map((customer) => (
+              <option key={customer.id} value={customer.id}>
+                {customer.name} · {customer.phone} · {formatMoney(customer.outstandingBalanceMinor, 'en')}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        {customerId === '' ? (
+          <Field
+            label={dictionary.sale.customerName}
+            htmlFor="customer-name"
+            error={fieldErrors.customerName?.[0]}
+          >
+            <Input
+              id="customer-name"
+              value={walkInName}
+              onChange={(event) => setWalkInName(event.target.value)}
+              placeholder={dictionary.sale.customerNameOptional}
+            />
+          </Field>
+        ) : null}
+      </Card>
 
       <Card className="flex flex-col gap-3">
         <Label htmlFor="product-search">{dictionary.sale.searchProducts}</Label>
@@ -370,38 +416,18 @@ export default function NewSalePage() {
           ))}
         </div>
 
-        {paymentMode !== 'cash' ? (
-          <>
-            <Field label={dictionary.sale.customer} htmlFor="customer" required>
-              <select
-                id="customer"
-                value={customerId}
-                onChange={(event) => setCustomerId(event.target.value)}
-                className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm"
-              >
-                <option value="">—</option>
-                {customersQuery.data?.items.map((customer) => (
-                  <option key={customer.id} value={customer.id}>
-                    {customer.name} · {customer.phone} · {formatMoney(customer.outstandingBalanceMinor, 'en')}
-                  </option>
-                ))}
-              </select>
-            </Field>
-
-            {paymentMode === 'partial' ? (
-              <Field label={dictionary.sale.paid} htmlFor="paid" error={fieldErrors.paidMinor?.[0]}>
-                <Input
-                  id="paid"
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  step="0.01"
-                  value={paidMinor}
-                  onChange={(event) => setPaidMinor(event.target.value)}
-                />
-              </Field>
-            ) : null}
-          </>
+        {paymentMode === 'partial' ? (
+          <Field label={dictionary.sale.paid} htmlFor="paid" error={fieldErrors.paidMinor?.[0]}>
+            <Input
+              id="paid"
+              type="number"
+              inputMode="numeric"
+              min="0"
+              step="0.01"
+              value={paidMinor}
+              onChange={(event) => setPaidMinor(event.target.value)}
+            />
+          </Field>
         ) : null}
 
         <TransactionTotals

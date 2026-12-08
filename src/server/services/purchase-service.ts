@@ -4,6 +4,7 @@ import { PurchaseModel } from '@/server/db/models/purchase.model';
 import { PaymentModel } from '@/server/db/models/payment.model';
 import { ProductModel } from '@/server/db/models/product.model';
 import { SupplierModel } from '@/server/db/models/supplier.model';
+import { BusinessModel } from '@/server/db/models/business.model';
 import { withTransaction } from '@/server/db/client';
 import { ConflictError, NotFoundError, ValidationError } from '@/server/errors';
 import { calculatePurchaseTotals, splitPurchasePayment } from '@/lib/finance/transactions';
@@ -13,6 +14,7 @@ import { nextDocumentSequence } from '@/server/services/numbering-service';
 import { applyStockMovement } from '@/server/services/inventory-service';
 import { postSupplierLedgerEntry } from '@/server/services/ledger-service';
 import { recordAudit } from '@/server/services/audit-service';
+import { queuePurchaseReceipt } from '@/server/services/whatsapp-notification-service';
 import { parseQuantity } from '@/lib/quantity';
 
 /**
@@ -66,10 +68,12 @@ export async function createPurchase(input: CreatePurchaseInput): Promise<Create
     ]);
   }
 
+  // The supplier details are read up front so the receipt message can be
+  // addressed to them.
   const supplier = await SupplierModel.findOne(
     { _id: input.supplierId, businessId: input.businessId },
-    { _id: 1 },
-  ).lean<{ _id: unknown } | null>();
+    { _id: 1, name: 1, phone: 1, locale: 1 },
+  ).lean<{ _id: unknown; name: string; phone: string; locale: 'en' | 'bn' | null } | null>();
 
   if (!supplier) {
     throw new NotFoundError('Supplier not found in this business.');
@@ -235,6 +239,36 @@ export async function createPurchase(input: CreatePurchaseInput): Promise<Create
         session,
       );
     }
+
+    // Queue the receipt message inside the same transaction, so a message
+    // is never sent for a purchase that did not happen.
+    const balanceAfter = await SupplierModel.findById(input.supplierId)
+      .session(session)
+      .select('outstandingBalanceMinor')
+      .lean<{ outstandingBalanceMinor: number } | null>();
+
+    const businessName = await BusinessModel.findById(input.businessId)
+      .session(session)
+      .select('name')
+      .lean<{ name: string } | null>();
+
+    await queuePurchaseReceipt(
+      {
+        businessId: input.businessId,
+        businessName: businessName?.name ?? 'Business',
+        supplierId: input.supplierId,
+        supplierName: supplier!.name,
+        supplierPhone: supplier!.phone,
+        supplierLocale: supplier!.locale ?? null,
+        purchaseId,
+        purchaseNumber,
+        businessDate: input.businessDate,
+        totalMinor: totals.totalMinor,
+        paidMinor,
+        outstandingMinor: balanceAfter?.outstandingBalanceMinor ?? 0,
+      },
+      session,
+    );
 
     // Record the cash paid to the supplier.
     if (paidMinor > 0) {

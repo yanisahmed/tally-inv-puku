@@ -24,6 +24,8 @@ const serverEnvSchema = z.object({
   EMAIL_PROVIDER_API_KEY: z.string().default(''),
   EMAIL_FROM: z.string().default(''),
   EMAIL_REPLY_TO: z.string().default(''),
+  WHATSAPP_PROVIDER_API_KEY: z.string().default(''),
+  WHATSAPP_FROM_NUMBER: z.string().default(''),
   RATE_LIMIT_STORE_URL: z.string().default(''),
   RATE_LIMIT_STORE_TOKEN: z.string().default(''),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),

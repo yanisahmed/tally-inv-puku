@@ -11,6 +11,9 @@ const supplierSchema = new Schema(
     businessId: { type: Schema.Types.ObjectId, required: true, index: true },
     name: { type: String, required: true, trim: true, maxlength: 120 },
     phone: { type: String, required: true, trim: true, maxlength: 20 },
+    // The language this contact reads, used for their messages. When it is
+    // empty the business default applies.
+    locale: { type: String, enum: ['en', 'bn'], default: null },
     address: { type: String, trim: true, default: null, maxlength: 200 },
     notes: { type: String, trim: true, default: null, maxlength: 500 },
 

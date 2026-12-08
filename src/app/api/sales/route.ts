@@ -47,6 +47,8 @@ const createBodySchema = z
   .object({
     businessDate: businessDateSchema.optional(),
     customerId: objectIdSchema.nullish(),
+    // The name of a walk-in customer. Ignored when a customer record is used.
+    customerName: z.string().trim().min(1, 'The customer name is required.').max(160).nullish(),
     paymentMode: paymentModeSchema,
     paymentMethod: paymentMethodSchema.nullish(),
     paidMinor: minorAmountSchema.default(0),
@@ -120,6 +122,7 @@ export const POST = withErrorHandling(async (request: Request) => {
     createdBy: context.userId,
     businessDate: businessDateToUtcStart(resolveBusinessDate(body.businessDate)),
     customerId: body.customerId ?? null,
+    customerName: body.customerName ?? null,
     paymentMode: body.paymentMode,
     paymentMethod: body.paymentMethod ?? null,
     paidMinor: body.paidMinor,

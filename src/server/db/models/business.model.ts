@@ -22,6 +22,18 @@ const paymentMethodSchema = new Schema(
   { _id: false },
 );
 
+const whatsappSettingsSchema = new Schema(
+  {
+    // Master switch. When it is off no message is queued at all.
+    enabled: { type: Boolean, default: false },
+    // The language used for a recipient that has no language of their own.
+    locale: { type: String, enum: ['en', 'bn'], default: 'en' },
+    notifyOnSale: { type: Boolean, default: true },
+    notifyOnPurchase: { type: Boolean, default: true },
+    notifyOnWelcome: { type: Boolean, default: true },
+  },
+  { _id: false },
+);
 const businessSettingsSchema = new Schema(
   {
     defaultPaymentMethods: {
@@ -37,6 +49,7 @@ const businessSettingsSchema = new Schema(
     lowStockDefaultThreshold: { type: Number, default: 5 },
     invoicePrefix: { type: String, default: 'INV', trim: true, maxlength: 10 },
     businessDayStartsAt: { type: String, default: '00:00' },
+    whatsapp: { type: whatsappSettingsSchema, default: () => ({}) },
   },
   { _id: false },
 );

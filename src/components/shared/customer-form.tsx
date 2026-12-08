@@ -17,6 +17,8 @@ import { useDictionary } from '@/locales/provider';
 export interface CustomerFormValues {
   name: string;
   phone: string;
+  /** The language this customer reads, used for their messages. */
+  locale: '' | 'en' | 'bn';
   address: string;
   notes: string;
   openingBalance: string;
@@ -28,6 +30,8 @@ export interface CustomerFormProps {
     id: string;
     name: string;
     phone: string;
+    /** The language this customer reads, used for their messages. */
+    locale: 'en' | 'bn' | null;
     address: string | null;
     notes: string | null;
     openingBalanceMinor: number;
@@ -47,6 +51,7 @@ export interface CustomerFormProps {
 const EMPTY_VALUES: CustomerFormValues = {
   name: '',
   phone: '',
+  locale: '',
   address: '',
   notes: '',
   openingBalance: '',
@@ -68,6 +73,7 @@ export function CustomerForm({
       ? {
           name: customer.name,
           phone: customer.phone,
+          locale: customer.locale ?? '',
           address: customer.address ?? '',
           notes: customer.notes ?? '',
           openingBalance: '',
@@ -94,6 +100,7 @@ export function CustomerForm({
         const updated = await api.patch<{ id: string }>(`/api/customers/${customer.id}`, {
           name: form.name,
           phone: form.phone,
+          locale: form.locale || null,
           address: form.address || null,
           notes: form.notes || null,
         });
@@ -103,6 +110,7 @@ export function CustomerForm({
         const created = await api.post<{ id: string }>('/api/customers', {
           name: form.name,
           phone: form.phone,
+          locale: form.locale || null,
           address: form.address || null,
           notes: form.notes || null,
           // The client parses the decimal amount into integer poisha.
@@ -160,6 +168,23 @@ export function CustomerForm({
           />
         </Field>
 
+        <Field
+          label={dictionary.whatsapp.contactLanguage}
+          htmlFor="locale"
+          error={fieldErrors.locale?.[0]}
+          hint={dictionary.whatsapp.contactLanguageHint}
+        >
+          <select
+            id="locale"
+            value={form.locale}
+            onChange={(event) => update('locale', event.target.value as CustomerFormValues['locale'])}
+            className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm"
+          >
+            <option value="">{dictionary.whatsapp.useBusinessDefault}</option>
+            <option value="en">English</option>
+            <option value="bn">বাংলা</option>
+          </select>
+        </Field>
         <Field
           label={dictionary.auth.address}
           htmlFor="address"

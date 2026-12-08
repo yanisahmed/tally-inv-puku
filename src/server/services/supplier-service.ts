@@ -2,10 +2,12 @@ import 'server-only';
 
 import { SupplierLedgerEntryModel } from '@/server/db/models/supplier-ledger-entry.model';
 import { SupplierModel } from '@/server/db/models/supplier.model';
+import { BusinessModel } from '@/server/db/models/business.model';
 import { withTransaction } from '@/server/db/client';
 import { NotFoundError, ValidationError } from '@/server/errors';
 import { postSupplierLedgerEntry } from '@/server/services/ledger-service';
 import { recordAudit } from '@/server/services/audit-service';
+import { queueWelcome } from '@/server/services/whatsapp-notification-service';
 import { businessDateRange, type BusinessDate } from '@/lib/dates';
 
 /**
@@ -21,6 +23,8 @@ export interface CreateSupplierInput {
   businessDate: Date;
   name: string;
   phone: string;
+  /** The language this supplier reads, used for their messages. */
+  locale?: 'en' | 'bn' | null;
   address?: string | null;
   notes?: string | null;
   openingBalanceMinor: number;
@@ -31,6 +35,8 @@ export interface SupplierSummary {
   id: string;
   name: string;
   phone: string;
+  /** The language this contact reads, used for their messages. */
+  locale: 'en' | 'bn' | null;
   address: string | null;
   notes: string | null;
   openingBalanceMinor: number;
@@ -44,6 +50,7 @@ interface SupplierRecord {
   _id: unknown;
   name: string;
   phone: string;
+  locale: 'en' | 'bn' | null;
   address: string | null;
   notes: string | null;
   openingBalanceMinor: number;
@@ -79,6 +86,7 @@ export async function createSupplier(input: CreateSupplierInput): Promise<Suppli
           businessId: input.businessId,
           name: input.name.trim(),
           phone: input.phone.trim(),
+          locale: input.locale ?? null,
           address: input.address?.trim() || null,
           notes: input.notes?.trim() || null,
           openingBalanceMinor: input.openingBalanceMinor,
@@ -127,6 +135,28 @@ export async function createSupplier(input: CreateSupplierInput): Promise<Suppli
       session,
     );
 
+    // Queue the welcome message inside the same transaction, so a message
+    // is never sent for an account that was not created.
+    const businessName = await BusinessModel.findById(input.businessId)
+      .session(session)
+      .select('name')
+      .lean<{ name: string } | null>();
+
+    await queueWelcome(
+      {
+        businessId: input.businessId,
+        businessName: businessName?.name ?? 'Business',
+        counterpartyType: 'supplier',
+        counterpartyId: supplierId,
+        counterpartyName: supplier.name,
+        toPhone: supplier.phone,
+        counterpartyLocale: supplier.locale ?? null,
+        businessDate: input.businessDate,
+        sourceType: 'supplier',
+      },
+      session,
+    );
+
     const stored = await SupplierModel.findById(supplier._id)
       .session(session)
       .lean<SupplierRecord | null>();
@@ -148,6 +178,8 @@ export interface UpdateSupplierInput {
   supplierId: string;
   name?: string;
   phone?: string;
+  /** The language this contact reads, used for their messages. */
+  locale?: 'en' | 'bn' | null;
   address?: string | null;
   notes?: string | null;
   requestId?: string | null;
@@ -170,6 +202,7 @@ export async function updateSupplier(input: UpdateSupplierInput): Promise<Suppli
 
   if (input.name !== undefined) update.name = input.name.trim();
   if (input.phone !== undefined) update.phone = input.phone.trim();
+  if (input.locale !== undefined) update.locale = input.locale ?? null;
   if (input.address !== undefined) update.address = input.address?.trim() || null;
   if (input.notes !== undefined) update.notes = input.notes?.trim() || null;
 
@@ -493,6 +526,7 @@ export function toSupplierSummary(supplier: SupplierRecord): SupplierSummary {
     id: String(supplier._id),
     name: supplier.name,
     phone: supplier.phone,
+    locale: supplier.locale ?? null,
     address: supplier.address,
     notes: supplier.notes,
     openingBalanceMinor: supplier.openingBalanceMinor,

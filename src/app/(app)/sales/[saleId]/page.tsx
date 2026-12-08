@@ -28,6 +28,7 @@ interface SaleRecord {
   status: string;
   businessDate: string;
   customerId: string | null;
+  customerNameSnapshot: string | null;
   paymentMode: string;
   paymentMethod: string | null;
   subtotalMinor: number;
@@ -185,6 +186,10 @@ export default function SaleDetailPage({ params }: { params: Promise<{ saleId: s
               <span className="text-muted-foreground">{customer.name}</span>{' '}
               <span className="tabular-nums text-muted-foreground">{customer.phone}</span>
             </span>
+          ) : sale.customerNameSnapshot ? (
+            // A walk-in sale has no customer record, so the name given on the
+            // sale is shown instead.
+            <span className="text-muted-foreground">{sale.customerNameSnapshot}</span>
           ) : (
             <span className="text-muted-foreground">{dictionary.sale.walkInCustomer}</span>
           )}

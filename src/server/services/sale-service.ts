@@ -15,6 +15,7 @@ import { nextDocumentSequence } from '@/server/services/numbering-service';
 import { applyStockMovement } from '@/server/services/inventory-service';
 import { postCustomerLedgerEntry } from '@/server/services/ledger-service';
 import { recordAudit } from '@/server/services/audit-service';
+import { queueSaleReceipt } from '@/server/services/whatsapp-notification-service';
 import { parseQuantity } from '@/lib/quantity';
 
 /**
@@ -36,6 +37,13 @@ export interface CreateSaleInput {
   createdBy: string;
   businessDate: Date;
   customerId?: string | null;
+  /**
+   * The name of a walk-in customer.
+   *
+   * A named customer carries the name of the customer record, so this is only
+   * used when the sale has no customer record.
+   */
+  customerName?: string | null;
   paymentMode: 'cash' | 'partial' | 'credit';
   paymentMethod?: string | null;
   paidMinor: number;
@@ -94,16 +102,43 @@ export async function createSale(input: CreateSaleInput): Promise<CreateSaleResu
     ]);
   }
 
+  // The customer details are read up front so the receipt message can be
+  // addressed to them.
+  let customerForMessage: {
+    id: string;
+    name: string;
+    phone: string;
+    locale: 'en' | 'bn' | null;
+  } | null = null;
+
   if (input.customerId) {
     const customer = await CustomerModel.findOne(
       { _id: input.customerId, businessId: input.businessId },
-      { _id: 1 },
-    ).lean<{ _id: unknown } | null>();
+      { _id: 1, name: 1, phone: 1, locale: 1 },
+    ).lean<{ _id: unknown; name: string; phone: string; locale: 'en' | 'bn' | null } | null>();
 
     if (!customer) {
       throw new NotFoundError('Customer not found in this business.');
     }
+
+    // The customer details are read up front so the receipt message can be
+    // addressed to them.
+    customerForMessage = {
+      id: String(customer._id),
+      name: customer.name,
+      phone: customer.phone,
+      locale: customer.locale ?? null,
+    };
   }
+
+  // The name kept on the sale for display.
+  //
+  // A named customer takes the name of the customer record, so the receipt
+  // reads correctly even if the record is renamed later. A walk-in sale has no
+  // record, so the name typed on the sale is used instead.
+  const customerNameSnapshot = customerForMessage
+    ? customerForMessage.name
+    : input.customerName?.trim() || null;
 
   const productIds = input.lines.map((line) => line.productId);
   const products = await ProductModel.find({
@@ -175,6 +210,7 @@ export async function createSale(input: CreateSaleInput): Promise<CreateSaleResu
           status: 'posted',
           businessDate: input.businessDate,
           customerId: input.customerId ?? null,
+          customerNameSnapshot,
           lines: input.lines.map((line, index) => {
             const product = productById.get(line.productId)!;
             const quantity = parseQuantity(line.quantity);
@@ -262,6 +298,38 @@ export async function createSale(input: CreateSaleInput): Promise<CreateSaleResu
           sourceType: 'sale',
           sourceDocumentId: saleId,
           notes: `Credit sale ${saleNumber}`,
+        },
+        session,
+      );
+    }
+
+    // Queue the receipt message inside the same transaction, so a message is
+    // never sent for a sale that did not happen.
+    if (customerForMessage) {
+      const balanceAfter = await CustomerModel.findById(customerForMessage.id)
+        .session(session)
+        .select('outstandingBalanceMinor')
+        .lean<{ outstandingBalanceMinor: number } | null>();
+
+      const businessName = await BusinessModel.findById(input.businessId)
+        .session(session)
+        .select('name')
+        .lean<{ name: string } | null>();
+
+      await queueSaleReceipt(
+        {
+          businessId: input.businessId,
+          businessName: businessName?.name ?? 'Business',
+          customerId: customerForMessage.id,
+          customerName: customerForMessage.name,
+          customerPhone: customerForMessage.phone,
+          customerLocale: customerForMessage.locale,
+          saleId,
+          saleNumber,
+          businessDate: input.businessDate,
+          totalMinor: totals.totalMinor,
+          paidMinor,
+          outstandingMinor: balanceAfter?.outstandingBalanceMinor ?? 0,
         },
         session,
       );
@@ -363,6 +431,7 @@ export async function cancelSale(input: CancelSaleInput): Promise<{ cancellation
       saleNumber: string;
       status: string;
       customerId: string | null;
+      customerNameSnapshot: string | null;
       paidMinor: number;
       receivableMinor: number;
       paymentMethod: string | null;
@@ -474,6 +543,7 @@ export async function cancelSale(input: CancelSaleInput): Promise<{ cancellation
           status: 'posted',
           businessDate: input.businessDate,
           customerId: sale.customerId,
+          customerNameSnapshot: sale.customerNameSnapshot,
           lines: sale.lines,
           subtotalMinor: 0,
           discountMinor: 0,
@@ -566,6 +636,7 @@ export async function returnSaleItems(input: ReturnSaleInput): Promise<{
       saleNumber: string;
       status: string;
       customerId: string | null;
+      customerNameSnapshot: string | null;
       receivableMinor: number;
       lines: Array<{
         productId: string;
@@ -644,6 +715,7 @@ export async function returnSaleItems(input: ReturnSaleInput): Promise<{
           status: 'posted',
           businessDate: input.businessDate,
           customerId: sale.customerId,
+          customerNameSnapshot: sale.customerNameSnapshot,
           lines: returnLines.map((returned) => {
             const line = sale.lines[returned.index];
             return {

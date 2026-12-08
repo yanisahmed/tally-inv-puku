@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { Card } from '@/components/ui';
+import { WhatsappMessageLog } from '@/components/shared/whatsapp-message-log';
+import { WhatsappSettingsPanel } from '@/components/shared/whatsapp-settings-panel';
 import { api } from '@/lib/api-client';
 import { useDictionary } from '@/locales/provider';
 
@@ -29,6 +31,10 @@ export default function SettingsPage() {
         <p className="text-xs uppercase tracking-wide text-muted-foreground">BDT</p>
         <p className="text-sm font-medium">BDT · Asia/Dhaka</p>
       </Card>
+
+      <WhatsappSettingsPanel />
+
+      <WhatsappMessageLog />
 
       <Card className="overflow-hidden p-0">
         <ul className="divide-y divide-border">

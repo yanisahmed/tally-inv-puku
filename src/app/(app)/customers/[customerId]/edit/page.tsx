@@ -14,6 +14,7 @@ interface CustomerResponse {
   id: string;
   name: string;
   phone: string;
+  locale: 'en' | 'bn' | null;
   address: string | null;
   notes: string | null;
   openingBalanceMinor: number;
@@ -91,6 +92,7 @@ export default function EditCustomerPage({
         id: data.id,
         name: data.name,
         phone: data.phone,
+        locale: data.locale ?? null,
         address: data.address,
         notes: data.notes,
         openingBalanceMinor: data.openingBalanceMinor,

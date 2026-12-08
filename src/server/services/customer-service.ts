@@ -2,10 +2,12 @@ import 'server-only';
 
 import { CustomerLedgerEntryModel } from '@/server/db/models/customer-ledger-entry.model';
 import { CustomerModel } from '@/server/db/models/customer.model';
+import { BusinessModel } from '@/server/db/models/business.model';
 import { withTransaction } from '@/server/db/client';
 import { NotFoundError, ValidationError } from '@/server/errors';
 import { postCustomerLedgerEntry } from '@/server/services/ledger-service';
 import { recordAudit } from '@/server/services/audit-service';
+import { queueWelcome } from '@/server/services/whatsapp-notification-service';
 import { businessDateRange, type BusinessDate } from '@/lib/dates';
 
 /**
@@ -21,6 +23,8 @@ export interface CreateCustomerInput {
   businessDate: Date;
   name: string;
   phone: string;
+  /** The language this customer reads, used for their messages. */
+  locale?: 'en' | 'bn' | null;
   address?: string | null;
   notes?: string | null;
   openingBalanceMinor: number;
@@ -31,6 +35,8 @@ export interface CustomerSummary {
   id: string;
   name: string;
   phone: string;
+  /** The language this contact reads, used for their messages. */
+  locale: 'en' | 'bn' | null;
   address: string | null;
   notes: string | null;
   openingBalanceMinor: number;
@@ -44,6 +50,7 @@ interface CustomerRecord {
   _id: unknown;
   name: string;
   phone: string;
+  locale: 'en' | 'bn' | null;
   address: string | null;
   notes: string | null;
   openingBalanceMinor: number;
@@ -79,6 +86,7 @@ export async function createCustomer(input: CreateCustomerInput): Promise<Custom
           businessId: input.businessId,
           name: input.name.trim(),
           phone: input.phone.trim(),
+          locale: input.locale ?? null,
           address: input.address?.trim() || null,
           notes: input.notes?.trim() || null,
           openingBalanceMinor: input.openingBalanceMinor,
@@ -127,6 +135,28 @@ export async function createCustomer(input: CreateCustomerInput): Promise<Custom
       session,
     );
 
+    // Queue the welcome message inside the same transaction, so a message
+    // is never sent for an account that was not created.
+    const businessName = await BusinessModel.findById(input.businessId)
+      .session(session)
+      .select('name')
+      .lean<{ name: string } | null>();
+
+    await queueWelcome(
+      {
+        businessId: input.businessId,
+        businessName: businessName?.name ?? 'Business',
+        counterpartyType: 'customer',
+        counterpartyId: customerId,
+        counterpartyName: customer.name,
+        toPhone: customer.phone,
+        counterpartyLocale: customer.locale ?? null,
+        businessDate: input.businessDate,
+        sourceType: 'customer',
+      },
+      session,
+    );
+
     const stored = await CustomerModel.findById(customer._id)
       .session(session)
       .lean<CustomerRecord | null>();
@@ -148,6 +178,8 @@ export interface UpdateCustomerInput {
   customerId: string;
   name?: string;
   phone?: string;
+  /** The language this contact reads, used for their messages. */
+  locale?: 'en' | 'bn' | null;
   address?: string | null;
   notes?: string | null;
   requestId?: string | null;
@@ -170,6 +202,7 @@ export async function updateCustomer(input: UpdateCustomerInput): Promise<Custom
 
   if (input.name !== undefined) update.name = input.name.trim();
   if (input.phone !== undefined) update.phone = input.phone.trim();
+  if (input.locale !== undefined) update.locale = input.locale ?? null;
   if (input.address !== undefined) update.address = input.address?.trim() || null;
   if (input.notes !== undefined) update.notes = input.notes?.trim() || null;
 
@@ -500,6 +533,7 @@ export function toCustomerSummary(customer: CustomerRecord): CustomerSummary {
     id: String(customer._id),
     name: customer.name,
     phone: customer.phone,
+    locale: customer.locale ?? null,
     address: customer.address,
     notes: customer.notes,
     openingBalanceMinor: customer.openingBalanceMinor,
