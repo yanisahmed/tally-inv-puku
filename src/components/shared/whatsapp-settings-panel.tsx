@@ -20,6 +20,11 @@ interface WhatsappSettingsResponse {
   notifyOnSale: boolean;
   notifyOnPurchase: boolean;
   notifyOnWelcome: boolean;
+  notifyOnPayment: boolean;
+  notifyOnEveryActivity: boolean;
+  /** True when a real provider is configured, so the messages can be sent. */
+  providerConfigured: boolean;
+  providerName: string;
 }
 
 export function WhatsappSettingsPanel() {
@@ -70,6 +75,12 @@ export function WhatsappSettingsPanel() {
           {saveError ?? loadError?.message}
         </p>
       ) : null}
+
+      {settings.providerConfigured ? null : (
+        <p className="rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-muted-foreground">
+          {dictionary.whatsapp.providerMissing}
+        </p>
+      )}
 
       <label className="flex min-h-[56px] items-center justify-between gap-3">
         <span className="flex flex-col">
@@ -132,6 +143,40 @@ export function WhatsappSettingsPanel() {
           checked={settings.notifyOnWelcome}
           disabled={isSaving}
           onChange={(event) => update({ notifyOnWelcome: event.target.checked })}
+          className="h-6 w-11 shrink-0 appearance-none rounded-full bg-border transition-colors checked:bg-primary disabled:opacity-50"
+        />
+      </label>
+
+      <label className="flex min-h-[56px] items-center justify-between gap-3">
+        <span className="flex flex-col">
+          <span className="text-sm font-medium">{dictionary.whatsapp.notifyOnPayment}</span>
+          <span className="text-xs text-muted-foreground">
+            {dictionary.whatsapp.notifyOnPaymentHint}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          id="whatsapp-notify-on-payment"
+          checked={settings.notifyOnPayment}
+          disabled={isSaving}
+          onChange={(event) => update({ notifyOnPayment: event.target.checked })}
+          className="h-6 w-11 shrink-0 appearance-none rounded-full bg-border transition-colors checked:bg-primary disabled:opacity-50"
+        />
+      </label>
+
+      <label className="flex min-h-[56px] items-center justify-between gap-3">
+        <span className="flex flex-col">
+          <span className="text-sm font-medium">{dictionary.whatsapp.notifyOnEveryActivity}</span>
+          <span className="text-xs text-muted-foreground">
+            {dictionary.whatsapp.notifyOnEveryActivityHint}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          id="whatsapp-notify-on-every-activity"
+          checked={settings.notifyOnEveryActivity}
+          disabled={isSaving}
+          onChange={(event) => update({ notifyOnEveryActivity: event.target.checked })}
           className="h-6 w-11 shrink-0 appearance-none rounded-full bg-border transition-colors checked:bg-primary disabled:opacity-50"
         />
       </label>

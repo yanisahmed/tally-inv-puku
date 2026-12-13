@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/whatsapp/dispatch",
+      "schedule": "*/5 * * * *"
+    }
+  ]
+}

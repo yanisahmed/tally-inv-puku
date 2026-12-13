@@ -164,6 +164,10 @@ export const bn: Dictionary = {
     archiveConfirm: 'ক্রেতা আর্কাইভ করুন',
     restoreHint: 'এই ক্রেতা আর্কাইভ করা আছে। নতুন বিক্রি বা পরিশোধ লিখতে ফিরিয়ে আনুন।',
     restoreCustomer: 'ক্রেতা ফিরিয়ে আনুন',
+    activity: 'লেনদেন',
+    activityHint: 'এই ক্রেতার সব বিক্রি, নগদে পরিশোধিত হোক বা বাকি থাকুক।',
+    viewAllSales: 'সব বিক্রি',
+    noSales: 'এই ক্রেতার নামে এখনো কোনো বিক্রি হয়নি।',
   },
 
   category: {
@@ -197,6 +201,10 @@ export const bn: Dictionary = {
     archiveConfirm: 'সরবরাহকারী আর্কাইভ করুন',
     restoreHint: 'এই সরবরাহকারী আর্কাইভ করা আছে। নতুন ক্রয় বা পরিশোধ লিখতে ফিরিয়ে আনুন।',
     restoreSupplier: 'সরবরাহকারী ফিরিয়ে আনুন',
+    activity: 'লেনদেন',
+    activityHint: 'এই সরবরাহকারীর সব ক্রয়, নগদে পরিশোধিত হোক বা বাকি থাকুক।',
+    viewAllPurchases: 'সব ক্রয়',
+    noPurchases: 'এই সরবরাহকারীর নামে এখনো কোনো ক্রয় হয়নি।',
   },
 
   units: {
@@ -280,11 +288,18 @@ export const bn: Dictionary = {
     title: 'হোয়াটসঅ্যাপ বার্তা',
     enabled: 'হোয়াটসঅ্যাপ বার্তা পাঠান',
     enabledHint: 'চালু থাকলে ক্রেতা বা সরবরাহকারীকে স্বয়ংক্রিয়ভাবে বার্তা যায়।',
+    providerMissing:
+      'কোনো হোয়াটসঅ্যাপ প্রোভাইডার সেট করা নেই, তাই বার্তাগুলো শুধু নথিভুক্ত হচ্ছে। প্রশাসককে সেটআপ করতে বলুন।',
     defaultLanguage: 'বার্তার ভাষা',
     defaultLanguageHint: 'যোগাযোগের নিজস্ব ভাষা না থাকলে এটি ব্যবহার হয়।',
     notifyOnSale: 'বিক্রির পর',
     notifyOnPurchase: 'ক্রয়ের পর',
     notifyOnWelcome: 'অ্যাকাউন্ট খোলার সময়',
+    notifyOnPayment: 'পেমেন্টের পর',
+    notifyOnPaymentHint: 'ক্রেতার কাছ থেকে টাকা পাওয়া বা সরবরাহকারীকে টাকা দেওয়ার সময়।',
+    notifyOnEveryActivity: 'প্রতিটি অ্যাকাউন্ট কার্যকলাপের পর',
+    notifyOnEveryActivityHint:
+      'প্রতিটি লেনদেনের পর পুরো অ্যাকাউন্ট বিবরণী পাঠায়। বন্ধ থাকলে শুধু রসিদ পাঠানো হয়।',
     contactLanguage: 'বার্তার ভাষা',
     contactLanguageHint: 'এই যোগাযোগের জন্য বার্তার ভাষা।',
     useBusinessDefault: 'ব্যবসার ডিফল্ট ব্যবহার করুন',
@@ -298,8 +313,16 @@ export const bn: Dictionary = {
     kindSaleReceipt: 'বিক্রির রসিদ',
     kindPurchaseReceipt: 'ক্রয়ের রসিদ',
     kindWelcome: 'স্বাগতম',
+    kindPaymentReceipt: 'পেমেন্টের রসিদ',
+    kindAccountStatement: 'অ্যাকাউন্ট বিবরণী',
     to: 'প্রাপক',
     retry: 'আবার পাঠান',
+    share: 'হোয়াটসঅ্যাপে শেয়ার করুন',
+    shareHint: 'এই যোগাযোগকে পুরো অ্যাকাউন্ট কার্যকলাপ পাঠান।',
+    shareQueued: 'অ্যাকাউন্ট বিবরণী হোয়াটসঅ্যাপের জন্য সারিবদ্ধ হয়েছে।',
+    shareNoPhone: 'এই যোগাযোগের ফোন নম্বর নেই, তাই কিছু পাঠানো হয়নি।',
+    shareFailed: 'বিবরণী শেয়ার করা যায়নি। আবার চেষ্টা করুন।',
+    sharing: 'শেয়ার হচ্ছে…',
   },
 
   common: {

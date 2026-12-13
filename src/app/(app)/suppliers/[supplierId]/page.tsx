@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { use, useState, type FormEvent } from 'react';
 
 import { BalanceSummary, StatusChip } from '@/components/shared/financial';
+import { ShareAccountButton } from '@/components/shared/share-account-button';
 import { Button, Card, EmptyState, Skeleton } from '@/components/ui';
 import { useQuery } from '@/hooks/use-query';
 import { ApiRequestError, api } from '@/lib/api-client';
@@ -18,6 +19,20 @@ interface SupplierLedgerEntry {
   amountMinor: number;
   balanceAfterMinor: number;
   entryType: string;
+  sourceType: string;
+  sourceDocumentId: string;
+  notes: string | null;
+}
+
+interface PurchaseActivity {
+  id: string;
+  purchaseNumber: string;
+  businessDate: string;
+  paymentMode: 'cash' | 'partial' | 'credit';
+  status: string;
+  totalMinor: number;
+  paidMinor: number;
+  payableMinor: number;
   notes: string | null;
 }
 
@@ -32,6 +47,13 @@ interface SupplierLedgerView {
     isArchived: boolean;
   };
   entries: SupplierLedgerEntry[];
+  page: number;
+  total: number;
+  totalPages: number;
+}
+
+interface PurchaseActivityView {
+  items: PurchaseActivity[];
   page: number;
   total: number;
   totalPages: number;
@@ -53,6 +75,13 @@ export default function SupplierLedgerPage({
 
   const { data, error: loadError, isLoading, refetch } = useQuery<SupplierLedgerView>(
     (signal) => api.get<SupplierLedgerView>(`/api/suppliers/${supplierId}/ledger`, { signal }),
+    [supplierId],
+  );
+
+  // The ledger only carries what the business still owes, so the full history
+  // of the account is read from the purchases as well.
+  const { data: activity } = useQuery<PurchaseActivityView>(
+    (signal) => api.get<PurchaseActivityView>(`/api/suppliers/${supplierId}/purchases`, { signal }),
     [supplierId],
   );
 
@@ -107,6 +136,13 @@ export default function SupplierLedgerPage({
 
   const { supplier, entries } = data;
 
+  // The newest purchases first, so the activity list reads like a history.
+  const activityItems = [...(activity?.items ?? [])].sort((a, b) =>
+    a.businessDate === b.businessDate
+      ? b.purchaseNumber.localeCompare(a.purchaseNumber)
+      : b.businessDate.localeCompare(a.businessDate),
+  );
+
   return (
     <div className="flex flex-col gap-4">
       <BalanceSummary
@@ -119,12 +155,15 @@ export default function SupplierLedgerPage({
           { label: dictionary.ledger.totalPaid, valueMinor: supplier.totalPaidMinor },
         ]}
         actions={
-          <Link
-            href={`/payments/new?supplierId=${supplierId}`}
-            className="inline-flex h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
-          >
-            {dictionary.actions.paySupplier}
-          </Link>
+          <>
+            <Link
+              href={`/payments/new?supplierId=${supplierId}`}
+              className="inline-flex h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
+            >
+              {dictionary.actions.paySupplier}
+            </Link>
+            <ShareAccountButton kind="supplier" id={supplierId} />
+          </>
         }
       />
 
@@ -197,31 +236,109 @@ export default function SupplierLedgerPage({
           </div>
         ) : (
           <ul className="divide-y divide-border">
-            {entries.map((entry) => (
-              <li key={entry.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{entry.notes ?? entry.entryType}</p>
-                  <p className="text-xs text-muted-foreground">{entry.businessDate}</p>
-                </div>
+            {entries.map((entry) => {
+              // A purchase entry points at the purchase, so the row opens the
+              // full details of that purchase.
+              const href =
+                entry.sourceType === 'purchase' ? `/purchases/${entry.sourceDocumentId}` : null;
 
-                <div className="flex shrink-0 items-center gap-3">
-                  <StatusChip
-                    kind={entry.direction === 'credit' ? 'credit' : 'paid'}
-                    label={entry.direction === 'credit' ? dictionary.ledger.debit : dictionary.ledger.credit}
-                  />
-                  <span
-                    className={
-                      entry.direction === 'credit'
-                        ? 'text-sm font-semibold tabular-nums text-info'
-                        : 'text-sm font-semibold tabular-nums text-success'
-                    }
-                  >
-                    {formatMoney(entry.amountMinor, 'en')}
-                  </span>
-                  <span className="hidden w-24 text-right text-sm tabular-nums text-muted-foreground sm:block">
-                    {formatMoney(entry.balanceAfterMinor, 'en')}
-                  </span>
-                </div>
+              const content = (
+                <>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{entry.notes ?? entry.entryType}</p>
+                    <p className="text-xs text-muted-foreground">{entry.businessDate}</p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-3">
+                    <StatusChip
+                      kind={entry.direction === 'credit' ? 'credit' : 'paid'}
+                      label={
+                        entry.direction === 'credit'
+                          ? dictionary.ledger.debit
+                          : dictionary.ledger.credit
+                      }
+                    />
+                    <span
+                      className={
+                        entry.direction === 'credit'
+                          ? 'text-sm font-semibold tabular-nums text-info'
+                          : 'text-sm font-semibold tabular-nums text-success'
+                      }
+                    >
+                      {formatMoney(entry.amountMinor, 'en')}
+                    </span>
+                    <span className="hidden w-24 text-right text-sm tabular-nums text-muted-foreground sm:block">
+                      {formatMoney(entry.balanceAfterMinor, 'en')}
+                    </span>
+                  </div>
+                </>
+              );
+
+              return (
+                <li key={entry.id} className="px-4 py-3">
+                  {href ? (
+                    <Link
+                      href={href}
+                      className="flex items-center justify-between gap-3 rounded-lg transition-colors hover:bg-surface-muted"
+                    >
+                      {content}
+                    </Link>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3">{content}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+
+      <Card className="overflow-hidden p-0">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+          <h2 className="text-base font-semibold tracking-tight">{dictionary.supplier.activity}</h2>
+          <Link href={`/purchases?supplierId=${supplierId}`} className="text-xs font-medium text-primary">
+            {dictionary.supplier.viewAllPurchases}
+          </Link>
+        </div>
+
+        {activityItems.length === 0 ? (
+          <div className="p-4">
+            <EmptyState title={dictionary.supplier.noPurchases} />
+          </div>
+        ) : (
+          <ul className="divide-y divide-border">
+            {activityItems.map((purchase) => (
+              <li key={purchase.id} className="px-4 py-3">
+                <Link
+                  href={`/purchases/${purchase.id}`}
+                  className="flex items-center justify-between gap-3 rounded-lg transition-colors hover:bg-surface-muted"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{purchase.purchaseNumber}</p>
+                    <p className="text-xs text-muted-foreground">{purchase.businessDate}</p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-3">
+                    <StatusChip
+                      kind={
+                        purchase.status === 'cancelled'
+                          ? 'cancelled'
+                          : purchase.status === 'returned' ||
+                              purchase.status === 'partially_returned'
+                            ? 'returned'
+                            : purchase.payableMinor > 0
+                              ? purchase.paidMinor > 0
+                                ? 'partial'
+                                : 'credit'
+                              : 'paid'
+                      }
+                      label={dictionary.sale[purchase.paymentMode]}
+                    />
+                    <span className="text-sm font-semibold tabular-nums">
+                      {formatMoney(purchase.totalMinor, 'en')}
+                    </span>
+                  </div>
+                </Link>
               </li>
             ))}
           </ul>

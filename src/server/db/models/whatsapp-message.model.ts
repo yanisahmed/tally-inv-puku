@@ -3,7 +3,15 @@ import { applyConnectionGuard } from '@/server/db/connection-guard';
 
 import { Schema, model, models, type InferSchemaType } from 'mongoose';
 
-export const WHATSAPP_MESSAGE_KINDS = ['sale_receipt', 'purchase_receipt', 'welcome'] as const;
+export const WHATSAPP_MESSAGE_KINDS = [
+  'sale_receipt',
+  'purchase_receipt',
+  'welcome',
+  // A payment received from a customer or made to a supplier.
+  'payment_receipt',
+  // The full account activity, shared by hand.
+  'account_statement',
+] as const;
 
 export const WHATSAPP_MESSAGE_STATUSES = [
   'queued',
@@ -28,7 +36,6 @@ const whatsappMessageSchema = new Schema(
     businessId: { type: Schema.Types.ObjectId, required: true, index: true },
 
     kind: { type: String, enum: WHATSAPP_MESSAGE_KINDS, required: true, index: true },
-
     // The counterparty the message is addressed to.
     counterpartyType: { type: String, enum: ['customer', 'supplier'], required: true },
     counterpartyId: { type: Schema.Types.ObjectId, default: null, index: true },
@@ -49,6 +56,9 @@ const whatsappMessageSchema = new Schema(
 
     status: { type: String, enum: WHATSAPP_MESSAGE_STATUSES, default: 'queued', index: true },
     attempts: { type: Number, required: true, default: 0 },
+    // Set while a dispatcher is sending the message, so two dispatchers never
+    // send the same message twice.
+    claimedAt: { type: Date, default: null },
     lastError: { type: String, default: null, trim: true, maxlength: 500 },
     sentAt: { type: Date, default: null },
     providerMessageId: { type: String, default: null },

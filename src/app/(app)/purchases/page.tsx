@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 
 import { StatusChip } from '@/components/shared/financial';
 import { Card, EmptyState, Skeleton } from '@/components/ui';
@@ -27,10 +28,16 @@ interface PurchasesResponse {
 /** Purchase history. */
 export default function PurchasesPage() {
   const dictionary = useDictionary();
+  const searchParams = useSearchParams();
+  const supplierId = searchParams.get('supplierId') ?? '';
 
   const { data, error, isLoading } = useQuery<PurchasesResponse>(
-    (signal) => api.get<PurchasesResponse>('/api/purchases?limit=50', { signal }),
-    [],
+    (signal) =>
+      api.get<PurchasesResponse>(
+        `/api/purchases?limit=50${supplierId ? `&supplierId=${encodeURIComponent(supplierId)}` : ''}`,
+        { signal },
+      ),
+    [supplierId],
   );
 
   const purchases = data?.items ?? [];

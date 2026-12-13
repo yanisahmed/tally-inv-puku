@@ -15,6 +15,7 @@ import { applyStockMovement } from '@/server/services/inventory-service';
 import { postSupplierLedgerEntry } from '@/server/services/ledger-service';
 import { recordAudit } from '@/server/services/audit-service';
 import { queuePurchaseReceipt } from '@/server/services/whatsapp-notification-service';
+import { queueSupplierActivityAfterPurchase } from '@/server/services/account-statement-service';
 import { parseQuantity } from '@/lib/quantity';
 
 /**
@@ -266,6 +267,22 @@ export async function createPurchase(input: CreatePurchaseInput): Promise<Create
         totalMinor: totals.totalMinor,
         paidMinor,
         outstandingMinor: balanceAfter?.outstandingBalanceMinor ?? 0,
+      },
+      session,
+    );
+
+    // When the merchant asked for every activity to be reported, the full
+    // account statement follows the receipt.
+    await queueSupplierActivityAfterPurchase(
+      {
+        businessId: input.businessId,
+        supplierId: input.supplierId,
+        supplierName: supplier!.name,
+        supplierPhone: supplier!.phone,
+        supplierLocale: supplier!.locale ?? null,
+        businessName: businessName?.name ?? 'Business',
+        businessDate: input.businessDate,
+        balanceAfterMinor: balanceAfter?.outstandingBalanceMinor ?? 0,
       },
       session,
     );

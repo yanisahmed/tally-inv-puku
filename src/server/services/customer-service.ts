@@ -3,6 +3,7 @@ import 'server-only';
 import { CustomerLedgerEntryModel } from '@/server/db/models/customer-ledger-entry.model';
 import { CustomerModel } from '@/server/db/models/customer.model';
 import { BusinessModel } from '@/server/db/models/business.model';
+import { SaleModel } from '@/server/db/models/sale.model';
 import { withTransaction } from '@/server/db/client';
 import { NotFoundError, ValidationError } from '@/server/errors';
 import { postCustomerLedgerEntry } from '@/server/services/ledger-service';
@@ -429,6 +430,84 @@ export async function getCustomerLedger(
       sourceType: entry.sourceType,
       sourceDocumentId: String(entry.sourceDocumentId),
       notes: entry.notes,
+    })),
+    page,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+  };
+}
+
+export interface CustomerSaleActivity {
+  id: string;
+  saleNumber: string;
+  businessDate: string;
+  paymentMode: 'cash' | 'partial' | 'credit';
+  status: string;
+  totalMinor: number;
+  paidMinor: number;
+  receivableMinor: number;
+  notes: string | null;
+}
+
+/**
+ * Every sale made to a customer, whatever the payment mode.
+ *
+ * The ledger only carries what the customer still owes, so a cash sale is
+ * missing from it. This list is the full history of the account: a cash sale, a
+ * part-paid sale and a credit sale all appear here.
+ */
+export async function getCustomerSaleActivity(
+  businessId: string,
+  customerId: string,
+  options: { from?: BusinessDate; to?: BusinessDate; page?: number; limit?: number },
+): Promise<{
+  items: CustomerSaleActivity[];
+  page: number;
+  total: number;
+  totalPages: number;
+}> {
+  const page = options.page ?? 1;
+  const limit = options.limit ?? 25;
+
+  const filter: Record<string, unknown> = { businessId, customerId };
+
+  if (options.from && options.to) {
+    const range = businessDateRange(options.from, options.to);
+    filter.businessDate = { $gte: range.gte, $lt: range.lt };
+  }
+
+  const [sales, total] = await Promise.all([
+    SaleModel.find(filter)
+      .sort({ businessDate: -1, createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean<
+        Array<{
+          _id: unknown;
+          saleNumber: string;
+          businessDate: Date;
+          paymentMode: 'cash' | 'partial' | 'credit';
+          status: string;
+          totalMinor: number;
+          paidMinor: number;
+          receivableMinor: number;
+          notes: string | null;
+        }>
+      >(),
+    SaleModel.countDocuments(filter),
+  ]);
+
+  return {
+    items: sales.map((sale) => ({
+      id: String(sale._id),
+      saleNumber: sale.saleNumber,
+      businessDate: sale.businessDate.toISOString().slice(0, 10),
+      paymentMode: sale.paymentMode,
+      status: sale.status,
+      totalMinor: sale.totalMinor,
+      paidMinor: sale.paidMinor,
+      receivableMinor: sale.receivableMinor,
+      notes: sale.notes,
     })),
     page,
     total,

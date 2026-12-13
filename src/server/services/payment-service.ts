@@ -3,6 +3,7 @@ import 'server-only';
 import { PaymentModel } from '@/server/db/models/payment.model';
 import { CustomerModel } from '@/server/db/models/customer.model';
 import { SupplierModel } from '@/server/db/models/supplier.model';
+import { BusinessModel } from '@/server/db/models/business.model';
 import { withTransaction } from '@/server/db/client';
 import {
   ConflictError,
@@ -13,6 +14,11 @@ import {
 import { buildPaymentNumber } from '@/lib/numbering';
 import { nextDocumentSequence } from '@/server/services/numbering-service';
 import { postCustomerLedgerEntry, postSupplierLedgerEntry } from '@/server/services/ledger-service';
+import { queuePaymentReceipt } from '@/server/services/whatsapp-notification-service';
+import {
+  queueCustomerActivityAfterPayment,
+  queueSupplierActivityAfterPayment,
+} from '@/server/services/account-statement-service';
 import { recordAudit } from '@/server/services/audit-service';
 
 /**
@@ -67,12 +73,23 @@ export async function createPayment(input: CreatePaymentInput): Promise<CreatePa
   return withTransaction(async (session) => {
     let balanceAfterMinor = 0;
 
+    const business = await BusinessModel.findById(input.businessId)
+      .session(session)
+      .select('name')
+      .lean<{ name: string } | null>();
+
     if (input.counterpartyType === 'customer') {
       const customer = await CustomerModel.findOne(
         { _id: input.customerId, businessId: input.businessId },
-        { name: 1, outstandingBalanceMinor: 1 },
+        { name: 1, phone: 1, locale: 1, outstandingBalanceMinor: 1 },
         { session },
-      ).lean<{ name: string; outstandingBalanceMinor: number } | null>();
+      ).lean<{
+        _id: unknown;
+        name: string;
+        phone: string;
+        locale: 'en' | 'bn' | null;
+        outstandingBalanceMinor: number;
+      } | null>();
 
       if (!customer) {
         throw new NotFoundError('Customer not found in this business.');
@@ -143,6 +160,45 @@ export async function createPayment(input: CreatePaymentInput): Promise<CreatePa
 
       balanceAfterMinor = posting.balanceAfterMinor;
 
+      // Queue the message inside the same transaction, so a payment that is
+      // never posted never produces a message.
+      if (customer) {
+        await queuePaymentReceipt(
+          {
+            businessId: input.businessId,
+            businessName: business?.name ?? 'Business',
+            counterpartyType: 'customer',
+            counterpartyId: String(customer._id),
+            counterpartyName: customer.name,
+            counterpartyPhone: customer.phone,
+            counterpartyLocale: customer.locale ?? null,
+            paymentId,
+            paymentNumber,
+            businessDate: input.businessDate,
+            amountMinor: input.amountMinor,
+            balanceMinor: customer.outstandingBalanceMinor,
+            received: true,
+          },
+          session,
+        );
+
+        // When the merchant asked for every activity to be reported, the full
+        // account statement follows the receipt.
+        await queueCustomerActivityAfterPayment(
+          {
+            businessId: input.businessId,
+            customerId: String(customer._id),
+            customerName: customer.name,
+            customerPhone: customer.phone,
+            customerLocale: customer.locale ?? null,
+            businessName: business?.name ?? 'Business',
+            businessDate: input.businessDate,
+            balanceAfterMinor,
+          },
+          session,
+        );
+      }
+
       await recordAudit(
         {
           businessId: input.businessId,
@@ -161,9 +217,15 @@ export async function createPayment(input: CreatePaymentInput): Promise<CreatePa
 
     const supplier = await SupplierModel.findOne(
       { _id: input.supplierId, businessId: input.businessId },
-      { name: 1, outstandingBalanceMinor: 1 },
+      { name: 1, phone: 1, locale: 1, outstandingBalanceMinor: 1 },
       { session },
-    ).lean<{ name: string; outstandingBalanceMinor: number } | null>();
+    ).lean<{
+      _id: unknown;
+      name: string;
+      phone: string;
+      locale: 'en' | 'bn' | null;
+      outstandingBalanceMinor: number;
+    } | null>();
 
     if (!supplier) {
       throw new NotFoundError('Supplier not found in this business.');
@@ -232,6 +294,45 @@ export async function createPayment(input: CreatePaymentInput): Promise<CreatePa
     );
 
     balanceAfterMinor = posting.balanceAfterMinor;
+
+    // Queue the message inside the same transaction, so a payment that is
+    // never posted never produces a message.
+    if (supplier) {
+      await queuePaymentReceipt(
+        {
+          businessId: input.businessId,
+          businessName: business?.name ?? 'Business',
+          counterpartyType: 'supplier',
+          counterpartyId: String(supplier._id),
+          counterpartyName: supplier.name,
+          counterpartyPhone: supplier.phone,
+          counterpartyLocale: supplier.locale ?? null,
+          paymentId,
+          paymentNumber,
+          businessDate: input.businessDate,
+          amountMinor: input.amountMinor,
+          balanceMinor: supplier.outstandingBalanceMinor,
+          received: false,
+        },
+        session,
+      );
+
+      // When the merchant asked for every activity to be reported, the full
+      // account statement follows the receipt.
+      await queueSupplierActivityAfterPayment(
+        {
+          businessId: input.businessId,
+          supplierId: String(supplier._id),
+          supplierName: supplier.name,
+          supplierPhone: supplier.phone,
+          supplierLocale: supplier.locale ?? null,
+          businessName: business?.name ?? 'Business',
+          businessDate: input.businessDate,
+          balanceAfterMinor,
+        },
+        session,
+      );
+    }
 
     await recordAudit(
       {

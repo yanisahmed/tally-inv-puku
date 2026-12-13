@@ -14,7 +14,9 @@ import { listWhatsappMessages } from '@/server/services/whatsapp-notification-se
 
 const listQuerySchema = paginationQuerySchema.extend({
   status: z.enum(['queued', 'sent', 'delivered', 'failed', 'skipped', 'all']).default('all'),
-  kind: z.enum(['sale_receipt', 'purchase_receipt', 'welcome']).optional(),
+  kind: z
+    .enum(['sale_receipt', 'purchase_receipt', 'welcome', 'payment_receipt', 'account_statement'])
+    .optional(),
 });
 
 export const GET = withErrorHandling(async (request: Request) => {

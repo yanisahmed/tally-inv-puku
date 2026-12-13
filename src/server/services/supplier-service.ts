@@ -3,6 +3,7 @@ import 'server-only';
 import { SupplierLedgerEntryModel } from '@/server/db/models/supplier-ledger-entry.model';
 import { SupplierModel } from '@/server/db/models/supplier.model';
 import { BusinessModel } from '@/server/db/models/business.model';
+import { PurchaseModel } from '@/server/db/models/purchase.model';
 import { withTransaction } from '@/server/db/client';
 import { NotFoundError, ValidationError } from '@/server/errors';
 import { postSupplierLedgerEntry } from '@/server/services/ledger-service';
@@ -429,6 +430,83 @@ export async function getSupplierLedger(
       sourceType: entry.sourceType,
       sourceDocumentId: String(entry.sourceDocumentId),
       notes: entry.notes,
+    })),
+    page,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+  };
+}
+
+export interface SupplierPurchaseActivity {
+  id: string;
+  purchaseNumber: string;
+  businessDate: string;
+  paymentMode: 'cash' | 'partial' | 'credit';
+  status: string;
+  totalMinor: number;
+  paidMinor: number;
+  payableMinor: number;
+  notes: string | null;
+}
+
+/**
+ * Every purchase made from a supplier, whatever the payment mode.
+ *
+ * The ledger only carries what the business still owes, so a cash purchase is
+ * missing from it. This list is the full history of the account.
+ */
+export async function getSupplierPurchaseActivity(
+  businessId: string,
+  supplierId: string,
+  options: { from?: BusinessDate; to?: BusinessDate; page?: number; limit?: number },
+): Promise<{
+  items: SupplierPurchaseActivity[];
+  page: number;
+  total: number;
+  totalPages: number;
+}> {
+  const page = options.page ?? 1;
+  const limit = options.limit ?? 25;
+
+  const filter: Record<string, unknown> = { businessId, supplierId };
+
+  if (options.from && options.to) {
+    const range = businessDateRange(options.from, options.to);
+    filter.businessDate = { $gte: range.gte, $lt: range.lt };
+  }
+
+  const [purchases, total] = await Promise.all([
+    PurchaseModel.find(filter)
+      .sort({ businessDate: -1, createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean<
+        Array<{
+          _id: unknown;
+          purchaseNumber: string;
+          businessDate: Date;
+          paymentMode: 'cash' | 'partial' | 'credit';
+          status: string;
+          totalMinor: number;
+          paidMinor: number;
+          payableMinor: number;
+          notes: string | null;
+        }>
+      >(),
+    PurchaseModel.countDocuments(filter),
+  ]);
+
+  return {
+    items: purchases.map((purchase) => ({
+      id: String(purchase._id),
+      purchaseNumber: purchase.purchaseNumber,
+      businessDate: purchase.businessDate.toISOString().slice(0, 10),
+      paymentMode: purchase.paymentMode,
+      status: purchase.status,
+      totalMinor: purchase.totalMinor,
+      paidMinor: purchase.paidMinor,
+      payableMinor: purchase.payableMinor,
+      notes: purchase.notes,
     })),
     page,
     total,

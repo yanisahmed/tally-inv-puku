@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 
 import { StatusChip } from '@/components/shared/financial';
 import { Card, EmptyState, Skeleton } from '@/components/ui';
@@ -27,10 +28,16 @@ interface SalesResponse {
 /** Sale history. */
 export default function SalesPage() {
   const dictionary = useDictionary();
+  const searchParams = useSearchParams();
+  const customerId = searchParams.get('customerId') ?? '';
 
   const { data, error, isLoading } = useQuery<SalesResponse>(
-    (signal) => api.get<SalesResponse>('/api/sales?limit=50', { signal }),
-    [],
+    (signal) =>
+      api.get<SalesResponse>(
+        `/api/sales?limit=50${customerId ? `&customerId=${encodeURIComponent(customerId)}` : ''}`,
+        { signal },
+      ),
+    [customerId],
   );
 
   const sales = data?.items ?? [];

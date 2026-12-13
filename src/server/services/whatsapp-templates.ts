@@ -11,7 +11,12 @@ import { formatMoney, type Locale } from '@/lib/format';
  * as the screen.
  */
 
-export type WhatsappMessageKind = 'sale_receipt' | 'purchase_receipt' | 'welcome';
+export type WhatsappMessageKind =
+  | 'sale_receipt'
+  | 'purchase_receipt'
+  | 'welcome'
+  | 'payment_receipt'
+  | 'account_statement';
 
 export interface SaleReceiptFacts {
   businessName: string;
@@ -41,16 +46,63 @@ export interface WelcomeFacts {
   businessDate: string;
 }
 
+export interface PaymentReceiptFacts {
+  businessName: string;
+  counterpartyName: string;
+  paymentNumber: string;
+  businessDate: string;
+  amountMinor: number;
+  /** The balance left after this payment. */
+  balanceMinor: number;
+  /** True when the business received the money, false when it paid it out. */
+  received: boolean;
+}
+
+/** One line of an account statement. */
+export interface StatementLine {
+  businessDate: string;
+  description: string;
+  /** The amount added to what the counterparty owes. */
+  debitMinor: number;
+  /** The amount taken off what the counterparty owes. */
+  creditMinor: number;
+  balanceAfterMinor: number;
+}
+
+export interface AccountStatementFacts {
+  businessName: string;
+  counterpartyName: string;
+  /** True when the statement is for a customer, false for a supplier. */
+  isCustomer: boolean;
+  from: string;
+  to: string;
+  openingBalanceMinor: number;
+  totalDebitMinor: number;
+  totalCreditMinor: number;
+  closingBalanceMinor: number;
+  lines: StatementLine[];
+}
+
 interface TemplateSet {
   greeting: (name: string, businessName: string) => string;
   saleReceipt: (facts: SaleReceiptFacts) => string[];
   purchaseReceipt: (facts: PurchaseReceiptFacts) => string[];
   welcome: (facts: WelcomeFacts) => string[];
+  paymentReceipt: (facts: PaymentReceiptFacts) => string[];
+  statementHeading: (facts: AccountStatementFacts) => string[];
+  statementLine: (line: StatementLine) => string;
   invoiceLabel: string;
   dateLabel: string;
   totalLabel: string;
   paidLabel: string;
   outstandingLabel: string;
+  balanceLabel: string;
+  paymentLabel: string;
+  statementLabel: string;
+  fromLabel: string;
+  toLabel: string;
+  openingBalanceLabel: string;
+  closingBalanceLabel: string;
   thanks: string;
 }
 
@@ -72,11 +124,36 @@ const EN: TemplateSet = {
     `Welcome to ${facts.businessName}.`,
     `We have saved your account on ${facts.businessDate}.`,
   ],
+  paymentReceipt: (facts) => [
+    facts.received ? `Payment received ${facts.paymentNumber}` : `Payment made ${facts.paymentNumber}`,
+    `Date: ${facts.businessDate}`,
+    `Amount: ${formatMoney(facts.amountMinor, 'en')}`,
+    `Balance: ${formatMoney(facts.balanceMinor, 'en')}`,
+  ],
+  statementHeading: (facts) => [
+    `Account statement ${facts.from} to ${facts.to}`,
+    `Opening balance: ${formatMoney(facts.openingBalanceMinor, 'en')}`,
+    `Total charged: ${formatMoney(facts.totalDebitMinor, 'en')}`,
+    `Total paid: ${formatMoney(facts.totalCreditMinor, 'en')}`,
+    `Closing balance: ${formatMoney(facts.closingBalanceMinor, 'en')}`,
+  ],
+  statementLine: (line) =>
+    `${line.businessDate} · ${line.description} · ${formatMoney(
+      line.debitMinor > 0 ? line.debitMinor : line.creditMinor,
+      'en',
+    )}${line.debitMinor > 0 ? ' due' : ' paid'} · balance ${formatMoney(line.balanceAfterMinor, 'en')}`,
   invoiceLabel: 'Invoice',
   dateLabel: 'Date',
   totalLabel: 'Total',
   paidLabel: 'Paid',
   outstandingLabel: 'Outstanding',
+  balanceLabel: 'Balance',
+  paymentLabel: 'Payment',
+  statementLabel: 'Statement',
+  fromLabel: 'From',
+  toLabel: 'To',
+  openingBalanceLabel: 'Opening balance',
+  closingBalanceLabel: 'Closing balance',
   thanks: 'Thank you for your business.',
 };
 
@@ -98,11 +175,36 @@ const BN: TemplateSet = {
     `${facts.businessName}-এ স্বাগতম।`,
     `আপনার অ্যাকাউন্ট ${facts.businessDate} তারিখে সংরক্ষণ করা হয়েছে।`,
   ],
+  paymentReceipt: (facts) => [
+    facts.received ? `প্রাপ্ত পরিশোধ ${facts.paymentNumber}` : `পরিশোধ ${facts.paymentNumber}`,
+    `তারিখ: ${facts.businessDate}`,
+    `পরিমাণ: ${formatMoney(facts.amountMinor, 'bn')}`,
+    `ব্যালেন্স: ${formatMoney(facts.balanceMinor, 'bn')}`,
+  ],
+  statementHeading: (facts) => [
+    `${facts.from} থেকে ${facts.to} পর্যন্ত হিসাব`,
+    `শুরুর ব্যালেন্স: ${formatMoney(facts.openingBalanceMinor, 'bn')}`,
+    `মোট বিল: ${formatMoney(facts.totalDebitMinor, 'bn')}`,
+    `মোট পরিশোধ: ${formatMoney(facts.totalCreditMinor, 'bn')}`,
+    `শেষের ব্যালেন্স: ${formatMoney(facts.closingBalanceMinor, 'bn')}`,
+  ],
+  statementLine: (line) =>
+    `${line.businessDate} · ${line.description} · ${formatMoney(
+      line.debitMinor > 0 ? line.debitMinor : line.creditMinor,
+      'bn',
+    )}${line.debitMinor > 0 ? ' বাকি' : ' পরিশোধ'} · ব্যালেন্স ${formatMoney(line.balanceAfterMinor, 'bn')}`,
   invoiceLabel: 'বিল',
   dateLabel: 'তারিখ',
   totalLabel: 'মোট',
   paidLabel: 'পরিশোধ',
   outstandingLabel: 'বাকি',
+  balanceLabel: 'ব্যালেন্স',
+  paymentLabel: 'পরিশোধ',
+  statementLabel: 'হিসাব',
+  fromLabel: 'শুরু',
+  toLabel: 'শেষ',
+  openingBalanceLabel: 'শুরুর ব্যালেন্স',
+  closingBalanceLabel: 'শেষের ব্যালেন্স',
   thanks: 'আপনার সহযোগিতার জন্য ধন্যবাদ।',
 };
 
@@ -165,4 +267,46 @@ export function renderWelcome(facts: WelcomeFacts, locale: Locale): string {
     '',
     templates.thanks,
   ].join('\n');
+}
+
+/** Render the message for a payment received from a customer or made to a supplier. */
+export function renderPaymentReceipt(facts: PaymentReceiptFacts, locale: Locale): string {
+  const templates = setFor(locale);
+
+  return [
+    templates.greeting(facts.counterpartyName, facts.businessName),
+    '',
+    ...templates.paymentReceipt(facts),
+    '',
+    templates.thanks,
+  ].join('\n');
+}
+
+/**
+ * Render the full account activity for a customer or a supplier.
+ *
+ * The statement is shared by hand, so it carries every posting of the period
+ * rather than a single document.
+ */
+export function renderAccountStatement(facts: AccountStatementFacts, locale: Locale): string {
+  const templates = setFor(locale);
+
+  const lines = [
+    templates.greeting(facts.counterpartyName, facts.businessName),
+    '',
+    ...templates.statementHeading(facts),
+    '',
+  ];
+
+  if (facts.lines.length === 0) {
+    lines.push(locale === 'bn' ? 'এই সময়ে কোনো লেনদেন হয়নি।' : 'No activity in this period.');
+  } else {
+    for (const line of facts.lines) {
+      lines.push(templates.statementLine(line));
+    }
+  }
+
+  lines.push('', templates.thanks);
+
+  return lines.join('\n');
 }

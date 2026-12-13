@@ -31,6 +31,11 @@ const whatsappSettingsSchema = new Schema(
     notifyOnSale: { type: Boolean, default: true },
     notifyOnPurchase: { type: Boolean, default: true },
     notifyOnWelcome: { type: Boolean, default: true },
+    // Send a message when a payment is received or made.
+    notifyOnPayment: { type: Boolean, default: true },
+    // Send a message for every activity of an account. Off by default, because
+    // a busy account would produce a lot of messages.
+    notifyOnEveryActivity: { type: Boolean, default: false },
   },
   { _id: false },
 );

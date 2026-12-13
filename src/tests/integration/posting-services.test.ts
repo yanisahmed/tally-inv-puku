@@ -32,14 +32,19 @@ const { createPayment } = await import('@/server/services/payment-service');
 const { createProduct, updateProduct, archiveProduct, restoreProduct, listProducts } = await import(
   '@/server/services/product-service'
 );
-const { createCustomer, updateCustomer, archiveCustomer, restoreCustomer } = await import(
-  '@/server/services/customer-service'
-);
+const {
+  createCustomer,
+  updateCustomer,
+  archiveCustomer,
+  restoreCustomer,
+  getCustomerSaleActivity,
+} = await import('@/server/services/customer-service');
 const {
   createSupplier,
   updateSupplier,
   archiveSupplier,
   restoreSupplier,
+  getSupplierPurchaseActivity,
 } = await import('@/server/services/supplier-service');
 const {
   createCategory,
@@ -289,6 +294,69 @@ describeIfAvailable('posting services', () => {
     expect(updated?.outstandingBalanceMinor).toBe(190_000);
   });
 
+  it('keeps a cash sale out of the ledger but in the activity list', async () => {
+    const product = await seedProduct();
+    const customer = await seedCustomer();
+
+    await createSale({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      customerId: customer.id,
+      paymentMode: 'cash',
+      paymentMethod: 'cash',
+      paidMinor: 190_000,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitPriceMinor: 95_000, discountMinor: 0 }],
+      idempotencyKey: 'sale-cash-activity-1',
+      requestId: 'req-test',
+    });
+
+    // A cash sale changes nothing the customer owes, so the ledger stays empty.
+    const entries = await CustomerLedgerEntryModel.find({ customerId: customer.id }).lean();
+    expect(entries).toHaveLength(0);
+
+    // The activity list keeps the full history of the account.
+    const activity = await getCustomerSaleActivity(businessId, customer.id, {});
+
+    expect(activity.items).toHaveLength(1);
+    expect(activity.items[0].paymentMode).toBe('cash');
+    expect(activity.items[0].totalMinor).toBe(190_000);
+    expect(activity.items[0].receivableMinor).toBe(0);
+  });
+
+  it('shows a credit sale in both the ledger and the activity list', async () => {
+    const product = await seedProduct();
+    const customer = await seedCustomer();
+
+    await createSale({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      customerId: customer.id,
+      paymentMode: 'credit',
+      paymentMethod: null,
+      paidMinor: 0,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitPriceMinor: 95_000, discountMinor: 0 }],
+      idempotencyKey: 'sale-credit-activity-1',
+      requestId: 'req-test',
+    });
+
+    const entries = await CustomerLedgerEntryModel.find({ customerId: customer.id }).lean();
+    expect(entries).toHaveLength(1);
+    expect(entries[0].sourceType).toBe('sale');
+    expect(String(entries[0].sourceDocumentId)).toBe(String(entries[0].sourceDocumentId));
+
+    const activity = await getCustomerSaleActivity(businessId, customer.id, {});
+
+    expect(activity.items).toHaveLength(1);
+    expect(activity.items[0].paymentMode).toBe('credit');
+    expect(activity.items[0].receivableMinor).toBe(190_000);
+    // The activity entry points at the sale, so the row can open its details.
+    expect(String(activity.items[0].id)).toBe(String(entries[0].sourceDocumentId));
+  });
+
   it('rejects a credit sale without a customer', async () => {
     const product = await seedProduct();
 
@@ -414,6 +482,36 @@ describeIfAvailable('posting services', () => {
     expect(entries).toHaveLength(1);
     expect(entries[0].direction).toBe('credit');
     expect(entries[0].amountMinor).toBe(900_000);
+  });
+
+  it('keeps a cash purchase out of the ledger but in the activity list', async () => {
+    const product = await seedProduct();
+    const supplier = await seedSupplier();
+
+    await createPurchase({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      supplierId: supplier.id,
+      paymentMode: 'cash',
+      paymentMethod: 'cash',
+      paidMinor: 900_000,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '10', unitCostMinor: 90_000, discountMinor: 0 }],
+      idempotencyKey: 'purchase-cash-activity-1',
+      requestId: 'req-test',
+    });
+
+    // A cash purchase leaves nothing payable, so the ledger stays empty.
+    const entries = await SupplierLedgerEntryModel.find({ supplierId: supplier.id }).lean();
+    expect(entries).toHaveLength(0);
+
+    const activity = await getSupplierPurchaseActivity(businessId, supplier.id, {});
+
+    expect(activity.items).toHaveLength(1);
+    expect(activity.items[0].paymentMode).toBe('cash');
+    expect(activity.items[0].totalMinor).toBe(900_000);
+    expect(activity.items[0].payableMinor).toBe(0);
   });
 
   it('pays a supplier and reduces the payable without touching stock (T07)', async () => {

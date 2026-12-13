@@ -23,8 +23,22 @@ async function waitForForm(page) {
   );
 }
 
-async function waitForCategories(page) {
-  // The product form loads categories; the customer form does not, so this
+async function waitForMessageCount(context, base, kind, expected, attempts = 20) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const body = await (
+      await context.request.get(`${base}/api/whatsapp/messages?kind=${kind}`)
+    ).json();
+    const items = body?.data?.items ?? [];
+
+    if (items.length >= expected) return items;
+
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+
+  return [];
+}
+
+async function waitForCategories(page) {  // The product form loads categories; the customer form does not, so this
   // only waits where the request is actually expected.
   await page
     .waitForResponse(
@@ -82,6 +96,10 @@ await page.fill('#phone', '01712345678');
 await page.selectOption('#locale', 'bn');
 await page.click('button[type="submit"]');
 await page.waitForTimeout(2500);
+
+const customers = await (await context.request.get(`${BASE}/api/customers`)).json();
+const customerId = customers?.data?.items?.find((item) => item.name === 'Rafiq Customer')?.id;
+check('the customer is created', Boolean(customerId));
 
 const welcome = await (await context.request.get(`${BASE}/api/whatsapp/messages?kind=welcome`)).json();
 check('a welcome message is queued for a new customer', welcome?.data?.items?.length === 1);
@@ -193,10 +211,9 @@ if (customerOption > 0) {
   await page.waitForTimeout(3500);
 }
 
-const saleMessages = await (
-  await context.request.get(`${BASE}/api/whatsapp/messages?kind=sale_receipt`)
-).json();
-const saleItems = saleMessages?.data?.items ?? [];
+// The sale is posted by the client, so the message is waited for instead of
+// read straight after the click.
+const saleItems = await waitForMessageCount(context, BASE, 'sale_receipt', 1);
 check('exactly one sale receipt is queued', saleItems.length === 1);
 check(
   'the sale receipt targets the created customer',
@@ -242,13 +259,116 @@ check(
   (afterWalkIn?.data?.items?.length ?? 0) === 1,
 );
 
+// A second sale to the same customer, paid in cash. The ledger stays the
+// same, because the customer owes nothing new, but the activity keeps it.
+// The credit sale is posted by the client, so it is waited for before the
+// cash sale is added, so both are counted.
+let creditSalePosted = false;
+for (let attempt = 0; attempt < 20 && !creditSalePosted; attempt += 1) {
+  const sales = await (
+    await context.request.get(`${BASE}/api/customers/${customerId}/sales`)
+  ).json();
+
+  creditSalePosted = (sales?.data?.items?.length ?? 0) >= 1;
+
+  if (!creditSalePosted) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+const cashSale = await context.request.post(`${BASE}/api/sales`, {
+  headers: { 'Idempotency-Key': `wa-cash-sale-${Date.now()}` },
+  data: {
+    customerId,
+    paymentMode: 'cash',
+    paymentMethod: 'cash',
+    paidMinor: 120000,
+    lines: [{ productId, quantity: '2', unitPriceMinor: 60000, discountMinor: 0 }],
+  },
+});
+check('a cash sale to the customer is posted', cashSale.status() === 201);
+
+// The customer page keeps the full history of the account, and an invoice
+// opens the sale it came from.
+await page.goto(`${BASE}/customers/${customerId}`, { waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(3000);
+
+const customerText = await page.locator('body').innerText();
+check('the customer page shows the activity list', customerText.includes('Activity'));
+check(
+  'the activity list shows the credit sale',
+  /\bINV-\d{4}-\d+/i.test(customerText),
+);
+check(
+  'the activity list shows the cash sale too',
+  customerText.includes('Cash'),
+);
+
+const activity = await (
+  await context.request.get(`${BASE}/api/customers/${customerId}/sales`)
+).json();
+check('the activity list keeps every sale', (activity?.data?.items?.length ?? 0) === 2);
+check(
+  'the activity list covers the cash and the credit sale',
+  (activity?.data?.items ?? []).some((item) => item.paymentMode === 'cash') &&
+    (activity?.data?.items ?? []).some((item) => item.paymentMode === 'credit'),
+);
+
+const ledger = await (
+  await context.request.get(`${BASE}/api/customers/${customerId}/ledger`)
+).json();
+check(
+  'the ledger keeps only what the customer owes',
+  (ledger?.data?.entries?.length ?? 0) === 1,
+);
+
+// The invoice row opens the sale. The link is matched by its document id, so
+// the "New sale" button is not picked up.
+const invoiceLink = page.locator('a[href*="/sales/"]').filter({ hasText: /INV-\d{4}-\d+/i }).first();
+await invoiceLink.waitFor({ state: 'visible', timeout: 30000 });
+await invoiceLink.click();
+await page.waitForTimeout(3000);
+check(
+  'an invoice opens the full sale details',
+  /\/sales\/[a-f\d]{24}$/.test(page.url()),
+);
+// The sale details are loaded by the client, so the number is waited for
+// instead of read straight after the click.
+await page
+  .waitForFunction(
+    () => /\bINV-\d{4}-\d+/i.test(document.body?.innerText ?? ''),
+    null,
+    { timeout: 30000 },
+  )
+  .catch(() => undefined);
+check(
+  'the sale details show the sale number',
+  /\bINV-\d{4}-\d+/i.test(await page.locator('body').innerText()),
+);
+
 // The settings screen shows the panel and the log.
 await page.goto(`${BASE}/settings`, { waitUntil: 'domcontentloaded' });
-await page.waitForTimeout(2500);
+// The panel loads its settings by request, so it is waited for.
+await page
+  .waitForFunction(
+    () => (document.body?.innerText ?? '').includes('WhatsApp'),
+    null,
+    { timeout: 30000 },
+  )
+  .catch(() => undefined);
+await page.waitForTimeout(1500);
 
 const settingsText = await page.locator('body').innerText();
 check('the settings screen shows the WhatsApp panel', settingsText.includes('WhatsApp'));
 check('the settings screen shows the message log', settingsText.includes('Messages'));
+check(
+  'the settings screen offers the payment notification switch',
+  settingsText.includes('After a payment'),
+);
+check(
+  'the settings screen offers the every activity switch',
+  settingsText.includes('After every account activity'),
+);
 check(
   'the message log lists the queued welcome message',
   settingsText.includes('Rafiq Customer'),
@@ -257,6 +377,82 @@ check(
   'the message log shows the queued message body',
   settingsText.includes('স্বাগতম'),
 );
+
+// The customer account can be shared by hand. The message is queued even when
+// the automatic notifications are switched off.
+await page.goto(`${BASE}/customers/${customerId}`, { waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(2500);
+
+const shareButton = page.getByRole('button', { name: /share on whatsapp/i });
+await shareButton.waitFor({ state: 'visible', timeout: 30000 });
+check('the customer page offers a share action', await shareButton.isVisible());
+
+const beforeShare = await (
+  await context.request.get(`${BASE}/api/whatsapp/messages?kind=account_statement`)
+).json();
+const statementCountBefore = beforeShare?.data?.items?.length ?? 0;
+
+await shareButton.click();
+await page.waitForTimeout(3000);
+
+const shareItems = await waitForMessageCount(
+  context,
+  BASE,
+  'account_statement',
+  statementCountBefore + 1,
+);
+check(
+  'sharing the account queues an account statement',
+  shareItems.length === statementCountBefore + 1,
+);
+check(
+  'the queued statement belongs to the customer',
+  shareItems.some(
+    (item) => item.counterpartyType === 'customer' && item.counterpartyId === customerId,
+  ),
+);
+
+const customerPageText = await page.locator('body').innerText();
+check(
+  'the customer page confirms the share',
+  customerPageText.includes('queued') || customerPageText.includes('WhatsApp'),
+);
+
+// The supplier account can be shared by hand too.
+const supplierList = await (
+  await context.request.get(`${BASE}/api/suppliers?limit=50`)
+).json();
+const listedSupplierId = supplierList?.data?.items?.[0]?.id;
+
+if (listedSupplierId) {
+  await page.goto(`${BASE}/suppliers/${listedSupplierId}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(2500);
+
+  const supplierShareButton = page.getByRole('button', { name: /share on whatsapp/i });
+  const supplierButtonVisible = await supplierShareButton
+    .waitFor({ state: 'visible', timeout: 30000 })
+    .then(() => true)
+    .catch(() => false);
+  check('the supplier page offers a share action', supplierButtonVisible);
+
+  if (supplierButtonVisible) {
+    const beforeSupplierShare = await (
+      await context.request.get(`${BASE}/api/whatsapp/messages?kind=account_statement`)
+    ).json();
+    const supplierStatementCount = beforeSupplierShare?.data?.items?.length ?? 0;
+
+    await supplierShareButton.click();
+    await page.waitForTimeout(3000);
+
+    const afterSupplierShare = await (
+      await context.request.get(`${BASE}/api/whatsapp/messages?kind=account_statement`)
+    ).json();
+    check(
+      'sharing the supplier account queues an account statement',
+      (afterSupplierShare?.data?.items?.length ?? 0) === supplierStatementCount + 1,
+    );
+  }
+}
 
 check('no failing API request', apiErrors.length === 0);
 check(

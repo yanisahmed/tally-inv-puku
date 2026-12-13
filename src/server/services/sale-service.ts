@@ -16,6 +16,7 @@ import { applyStockMovement } from '@/server/services/inventory-service';
 import { postCustomerLedgerEntry } from '@/server/services/ledger-service';
 import { recordAudit } from '@/server/services/audit-service';
 import { queueSaleReceipt } from '@/server/services/whatsapp-notification-service';
+import { queueCustomerActivityAfterSale } from '@/server/services/account-statement-service';
 import { parseQuantity } from '@/lib/quantity';
 
 /**
@@ -333,7 +334,22 @@ export async function createSale(input: CreateSaleInput): Promise<CreateSaleResu
         },
         session,
       );
-    }
+
+      // When the merchant asked for every activity to be reported, the full
+      // account statement follows the receipt.
+      await queueCustomerActivityAfterSale(
+        {
+          businessId: input.businessId,
+          customerId: customerForMessage.id,
+          customerName: customerForMessage.name,
+          customerPhone: customerForMessage.phone,
+          customerLocale: customerForMessage.locale,
+          businessName: businessName?.name ?? 'Business',
+          businessDate: input.businessDate,
+          balanceAfterMinor: balanceAfter?.outstandingBalanceMinor ?? 0,
+        },
+        session,
+      );    }
 
     // Record the cash collected as a separate payment document.
     if (paidMinor > 0) {

@@ -1,6 +1,7 @@
 import 'server-only';
 
-import { env } from '@/server/env';
+import { getServerEnv } from '@/server/env';
+import { MetaCloudProvider } from '@/server/whatsapp/meta-cloud-provider';
 
 /**
  * WhatsApp delivery.
@@ -20,6 +21,8 @@ export interface WhatsappMessage {
   body: string;
   /** A stable key so a provider can deduplicate a retried send. */
   reference: string;
+  /** The kind of message, so a provider can pick the right template. */
+  kind: string;
 }
 
 export interface WhatsappSendResult {
@@ -38,6 +41,8 @@ export interface WhatsappProvider {
 
 /** True when a WhatsApp provider is configured for this deployment. */
 export function isWhatsappConfigured(): boolean {
+  const env = getServerEnv();
+
   return env.WHATSAPP_PROVIDER_API_KEY !== '' && env.WHATSAPP_FROM_NUMBER !== '';
 }
 
@@ -66,17 +71,39 @@ class RecordingProvider implements WhatsappProvider {
 }
 
 let provider: WhatsappProvider | null = null;
+let providerIsReal = false;
+let providerIsOverridden = false;
 
-/** The active provider. A real provider is registered when one is added. */
+/**
+ * The active provider.
+ *
+ * A real provider is used as soon as the deployment is configured, so the
+ * merchant does not have to change any code to start sending. The choice is
+ * re-made whenever the configuration changes, so turning the provider on does
+ * not need a restart.
+ */
 export function getWhatsappProvider(): WhatsappProvider {
-  if (!provider) {
-    provider = new RecordingProvider();
+  if (providerIsOverridden && provider) {
+    return provider;
+  }
+
+  const configured = isWhatsappConfigured();
+
+  if (!provider || providerIsReal !== configured) {
+    provider = configured ? new MetaCloudProvider() : new RecordingProvider();
+    providerIsReal = configured;
   }
 
   return provider;
 }
 
-/** Test seam: replace the active provider. */
+/**
+ * Test seam: replace the active provider.
+ *
+ * A provider set this way is kept until it is cleared, so a test provider is
+ * not replaced by the configured one.
+ */
 export function setWhatsappProvider(next: WhatsappProvider | null): void {
   provider = next;
+  providerIsOverridden = next !== null;
 }

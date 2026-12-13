@@ -163,6 +163,10 @@ export const en = {
     archiveConfirm: 'Archive customer',
     restoreHint: 'This customer is archived. Restore them to record new sales or payments.',
     restoreCustomer: 'Restore customer',
+    activity: 'Activity',
+    activityHint: 'Every sale to this customer, whether it was paid in cash or is still due.',
+    viewAllSales: 'All sales',
+    noSales: 'No sales have been made to this customer yet.',
   },
 
   category: {
@@ -196,6 +200,10 @@ export const en = {
     archiveConfirm: 'Archive supplier',
     restoreHint: 'This supplier is archived. Restore them to record new purchases or payments.',
     restoreSupplier: 'Restore supplier',
+    activity: 'Activity',
+    activityHint: 'Every purchase from this supplier, whether it was paid in cash or is still payable.',
+    viewAllPurchases: 'All purchases',
+    noPurchases: 'No purchases have been made from this supplier yet.',
   },
 
   units: {
@@ -279,11 +287,18 @@ export const en = {
     title: 'WhatsApp messages',
     enabled: 'Send WhatsApp messages',
     enabledHint: 'When on, a customer or supplier is messaged automatically.',
+    providerMissing:
+      'No WhatsApp provider is configured, so the messages are only recorded. Ask your administrator to set one up.',
     defaultLanguage: 'Message language',
     defaultLanguageHint: 'Used when a contact has no language of their own.',
     notifyOnSale: 'After a sale',
     notifyOnPurchase: 'After a purchase',
     notifyOnWelcome: 'When an account is created',
+    notifyOnPayment: 'After a payment',
+    notifyOnPaymentHint: 'When money is received from a customer or paid to a supplier.',
+    notifyOnEveryActivity: 'After every account activity',
+    notifyOnEveryActivityHint:
+      'Sends the full account statement after each transaction. Off means only the receipts are sent.',
     contactLanguage: 'Message language',
     contactLanguageHint: 'The language used for messages to this contact.',
     useBusinessDefault: 'Use the business default',
@@ -297,8 +312,16 @@ export const en = {
     kindSaleReceipt: 'Sale receipt',
     kindPurchaseReceipt: 'Purchase receipt',
     kindWelcome: 'Welcome',
+    kindPaymentReceipt: 'Payment receipt',
+    kindAccountStatement: 'Account statement',
     to: 'To',
     retry: 'Send again',
+    share: 'Share on WhatsApp',
+    shareHint: 'Send the full account activity to this contact.',
+    shareQueued: 'The account statement was queued for WhatsApp.',
+    shareNoPhone: 'This contact has no phone number, so nothing was sent.',
+    shareFailed: 'Could not share the statement. Please try again.',
+    sharing: 'Sharing…',
   },
 
   common: {

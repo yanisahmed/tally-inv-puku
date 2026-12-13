@@ -31,6 +31,8 @@ const { createPurchase } = await import('@/server/services/purchase-service');
 const { createProduct } = await import('@/server/services/product-service');
 const { createCustomer } = await import('@/server/services/customer-service');
 const { createSupplier } = await import('@/server/services/supplier-service');
+const { createPayment } = await import('@/server/services/payment-service');
+const { shareAccountStatement } = await import('@/server/services/account-statement-service');
 const { updateWhatsappSettings } = await import(
   '@/server/services/whatsapp-notification-service'
 );
@@ -83,6 +85,8 @@ describeIfAvailable('whatsapp notifications', () => {
           notifyOnSale: true,
           notifyOnPurchase: true,
           notifyOnWelcome: true,
+          notifyOnPayment: true,
+          notifyOnEveryActivity: false,
         },
       },
       status: 'active',
@@ -143,6 +147,8 @@ describeIfAvailable('whatsapp notifications', () => {
             notifyOnSale: true,
             notifyOnPurchase: true,
             notifyOnWelcome: true,
+            notifyOnPayment: true,
+            notifyOnEveryActivity: false,
           },
         },
       },
@@ -273,8 +279,33 @@ describeIfAvailable('whatsapp notifications', () => {
     expect(messages[0].body).toContain('Outstanding');
   });
 
-  it('queues no sale receipt for a walk-in cash sale', async () => {
+  it('uses the customer record name over a submitted walk-in name', async () => {
     const product = await seedProduct();
+    const customer = await seedCustomer();
+
+    await createSale({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      customerId: customer.id,
+      customerName: 'Walk-in Buyer',
+      paymentMode: 'cash',
+      paymentMethod: 'cash',
+      paidMinor: 120_000,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitPriceMinor: 60_000, discountMinor: 0 }],
+      idempotencyKey: 'whatsapp-name-precedence',
+      requestId: 'req-test',
+    });
+
+    const messages = await WhatsappMessageModel.find({ businessId, kind: 'sale_receipt' }).lean();
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0].body).toContain('Rafiq Uddin');
+    expect(messages[0].body).not.toContain('Walk-in Buyer');
+  });
+
+  it('queues no sale receipt for a walk-in cash sale', async () => {    const product = await seedProduct();
 
     await createSale({
       businessId,
@@ -467,5 +498,293 @@ describeIfAvailable('whatsapp notifications', () => {
 
     expect(renderWelcome(facts, 'en')).toContain('Welcome to Message Shop.');
     expect(renderWelcome(facts, 'bn')).toContain('স্বাগতম');
+  });
+
+  it('queues a payment receipt when a customer pays', async () => {
+    const product = await seedProduct();
+    const customer = await seedCustomer();
+
+    await createSale({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      customerId: customer.id,
+      paymentMode: 'credit',
+      paidMinor: 0,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitPriceMinor: 60_000, discountMinor: 0 }],
+      idempotencyKey: 'whatsapp-pay-sale',
+      requestId: 'req-test',
+    });
+
+    await createPayment({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      counterpartyType: 'customer',
+      customerId: customer.id,
+      amountMinor: 50_000,
+      method: 'cash',
+      requestId: 'req-test',
+    });
+
+    const messages = await WhatsappMessageModel.find({ businessId, kind: 'payment_receipt' }).lean();
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0].counterpartyType).toBe('customer');
+    expect(messages[0].counterpartyId.toString()).toBe(customer.id);
+    // 50000 minor units is 500.00 BDT.
+    expect(messages[0].body).toContain('500.00');
+    expect(messages[0].body).toContain('Message Shop');
+  });
+
+  it('queues a payment receipt when a supplier is paid', async () => {
+    const product = await seedProduct();
+    const supplier = await seedSupplier();
+
+    await createPurchase({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      supplierId: supplier.id,
+      paymentMode: 'credit',
+      paidMinor: 0,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitCostMinor: 50_000, discountMinor: 0 }],
+      idempotencyKey: 'whatsapp-pay-purchase',
+      requestId: 'req-test',
+    });
+
+    await createPayment({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      counterpartyType: 'supplier',
+      supplierId: supplier.id,
+      amountMinor: 30_000,
+      method: 'cash',
+      requestId: 'req-test',
+    });
+
+    const messages = await WhatsappMessageModel.find({ businessId, kind: 'payment_receipt' }).lean();
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0].counterpartyType).toBe('supplier');
+    expect(messages[0].counterpartyId.toString()).toBe(supplier.id);
+    expect(messages[0].body).toContain('300.00');
+  });
+
+  it('queues no payment receipt when the payment toggle is off', async () => {
+    await updateWhatsappSettings(businessId, { notifyOnPayment: false });
+
+    const product = await seedProduct();
+    const customer = await seedCustomer();
+
+    await createSale({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      customerId: customer.id,
+      paymentMode: 'credit',
+      paidMinor: 0,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitPriceMinor: 60_000, discountMinor: 0 }],
+      idempotencyKey: 'whatsapp-nopay-sale',
+      requestId: 'req-test',
+    });
+
+    await createPayment({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      counterpartyType: 'customer',
+      customerId: customer.id,
+      amountMinor: 50_000,
+      method: 'cash',
+      requestId: 'req-test',
+    });
+
+    const messages = await WhatsappMessageModel.find({ businessId, kind: 'payment_receipt' }).lean();
+
+    expect(messages).toHaveLength(0);
+  });
+
+  it('queues an account statement after a sale when every activity is reported', async () => {
+    await updateWhatsappSettings(businessId, { notifyOnEveryActivity: true });
+
+    const product = await seedProduct();
+    const customer = await seedCustomer();
+
+    await createSale({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      customerId: customer.id,
+      paymentMode: 'credit',
+      paidMinor: 0,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitPriceMinor: 60_000, discountMinor: 0 }],
+      idempotencyKey: 'whatsapp-activity-sale',
+      requestId: 'req-test',
+    });
+
+    const messages = await WhatsappMessageModel.find({ businessId, kind: 'account_statement' }).lean();
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0].counterpartyType).toBe('customer');
+    expect(messages[0].counterpartyId.toString()).toBe(customer.id);
+    expect(messages[0].body).toContain('1,200.00');
+  });
+
+  it('queues no account statement when every activity is off', async () => {
+    const product = await seedProduct();
+    const customer = await seedCustomer();
+
+    await createSale({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      customerId: customer.id,
+      paymentMode: 'credit',
+      paidMinor: 0,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitPriceMinor: 60_000, discountMinor: 0 }],
+      idempotencyKey: 'whatsapp-noactivity-sale',
+      requestId: 'req-test',
+    });
+
+    const messages = await WhatsappMessageModel.find({ businessId, kind: 'account_statement' }).lean();
+
+    expect(messages).toHaveLength(0);
+  });
+
+  it('queues an account statement after a purchase when every activity is reported', async () => {
+    await updateWhatsappSettings(businessId, { notifyOnEveryActivity: true });
+
+    const product = await seedProduct();
+    const supplier = await seedSupplier();
+
+    await createPurchase({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      supplierId: supplier.id,
+      paymentMode: 'credit',
+      paidMinor: 0,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitCostMinor: 50_000, discountMinor: 0 }],
+      idempotencyKey: 'whatsapp-activity-purchase',
+      requestId: 'req-test',
+    });
+
+    const messages = await WhatsappMessageModel.find({ businessId, kind: 'account_statement' }).lean();
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0].counterpartyType).toBe('supplier');
+    expect(messages[0].counterpartyId.toString()).toBe(supplier.id);
+  });
+
+  it('shares a customer account statement by hand', async () => {
+    const product = await seedProduct();
+    const customer = await seedCustomer();
+
+    await createSale({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      customerId: customer.id,
+      paymentMode: 'credit',
+      paidMinor: 0,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitPriceMinor: 60_000, discountMinor: 0 }],
+      idempotencyKey: 'whatsapp-share-sale',
+      requestId: 'req-test',
+    });
+
+    const result = await shareAccountStatement({
+      businessId,
+      counterpartyType: 'customer',
+      counterpartyId: customer.id,
+      from: businessDate.toISOString().slice(0, 10) as never,
+      to: businessDate.toISOString().slice(0, 10) as never,
+    });
+
+    expect(result.reason).toBe('queued');
+    expect(result.messageId).toBeTruthy();
+
+    const messages = await WhatsappMessageModel.find({ businessId, kind: 'account_statement' }).lean();
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0].counterpartyId.toString()).toBe(customer.id);
+    expect(messages[0].body).toContain('1,200.00');
+  });
+
+  it('shares a supplier account statement by hand', async () => {
+    const product = await seedProduct();
+    const supplier = await seedSupplier();
+
+    await createPurchase({
+      businessId,
+      createdBy: userId,
+      businessDate,
+      supplierId: supplier.id,
+      paymentMode: 'credit',
+      paidMinor: 0,
+      notes: null,
+      lines: [{ productId: product.id, quantity: '2', unitCostMinor: 50_000, discountMinor: 0 }],
+      idempotencyKey: 'whatsapp-share-purchase',
+      requestId: 'req-test',
+    });
+
+    const result = await shareAccountStatement({
+      businessId,
+      counterpartyType: 'supplier',
+      counterpartyId: supplier.id,
+      from: businessDate.toISOString().slice(0, 10) as never,
+      to: businessDate.toISOString().slice(0, 10) as never,
+    });
+
+    expect(result.reason).toBe('queued');
+
+    const messages = await WhatsappMessageModel.find({ businessId, kind: 'account_statement' }).lean();
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0].counterpartyType).toBe('supplier');
+  });
+
+  it('shares an account statement even when the automatic notifications are off', async () => {
+    await updateWhatsappSettings(businessId, { enabled: false });
+
+    const customer = await seedCustomer();
+
+    const result = await shareAccountStatement({
+      businessId,
+      counterpartyType: 'customer',
+      counterpartyId: customer.id,
+      from: businessDate.toISOString().slice(0, 10) as never,
+      to: businessDate.toISOString().slice(0, 10) as never,
+    });
+
+    expect(result.reason).toBe('queued');
+
+    const messages = await WhatsappMessageModel.find({ businessId, kind: 'account_statement' }).lean();
+
+    expect(messages).toHaveLength(1);
+  });
+
+  it('reports no phone number when the account has none', async () => {
+    // A number without any digits cannot be turned into an international form.
+    const customer = await seedCustomer({ phone: 'no-digits' });
+
+    const result = await shareAccountStatement({
+      businessId,
+      counterpartyType: 'customer',
+      counterpartyId: customer.id,
+      from: businessDate.toISOString().slice(0, 10) as never,
+      to: businessDate.toISOString().slice(0, 10) as never,
+    });
+
+    expect(result.reason).toBe('no_phone');
+    expect(result.messageId).toBeNull();
   });
 });

@@ -26,6 +26,20 @@ const serverEnvSchema = z.object({
   EMAIL_REPLY_TO: z.string().default(''),
   WHATSAPP_PROVIDER_API_KEY: z.string().default(''),
   WHATSAPP_FROM_NUMBER: z.string().default(''),
+  // The Graph API version used by the Meta WhatsApp Cloud API.
+  WHATSAPP_API_VERSION: z.string().default('v21.0'),
+  // The approved WhatsApp template names, one per message kind. An empty
+  // name means the kind is sent as plain text.
+  WHATSAPP_TEMPLATE_SALE_RECEIPT: z.string().default(''),
+  WHATSAPP_TEMPLATE_PURCHASE_RECEIPT: z.string().default(''),
+  WHATSAPP_TEMPLATE_WELCOME: z.string().default(''),
+  WHATSAPP_TEMPLATE_PAYMENT_RECEIPT: z.string().default(''),
+  WHATSAPP_TEMPLATE_ACCOUNT_STATEMENT: z.string().default(''),
+  // The secret that authorises the outbox dispatcher.
+  WHATSAPP_DISPATCH_SECRET: z.string().default(''),
+  // The secret Vercel sends with a cron request. It is used for the
+  // dispatcher when no dedicated secret is set.
+  CRON_SECRET: z.string().default(''),
   RATE_LIMIT_STORE_URL: z.string().default(''),
   RATE_LIMIT_STORE_TOKEN: z.string().default(''),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),

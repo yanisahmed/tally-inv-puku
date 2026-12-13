@@ -7,12 +7,18 @@ import { BusinessModel } from '@/server/db/models/business.model';
 import { normalizePhone } from '@/lib/phone';
 import { getWhatsappProvider } from '@/server/whatsapp/provider';
 import {
+  renderAccountStatement,
+  renderPaymentReceipt,
   renderPurchaseReceipt,
   renderSaleReceipt,
   renderWelcome,
+  type AccountStatementFacts,
+  type PaymentReceiptFacts,
   type PurchaseReceiptFacts,
   type SaleReceiptFacts,
+  type StatementLine,
   type WelcomeFacts,
+  type WhatsappMessageKind,
 } from '@/server/services/whatsapp-templates';
 import type { Locale } from '@/lib/format';
 
@@ -30,6 +36,14 @@ export interface WhatsappSettings {
   notifyOnSale: boolean;
   notifyOnPurchase: boolean;
   notifyOnWelcome: boolean;
+  /** Send a message when a payment is received or made. */
+  notifyOnPayment: boolean;
+  /**
+   * Send a message for every activity of an account.
+   *
+   * Off by default, because a busy account would produce a lot of messages.
+   */
+  notifyOnEveryActivity: boolean;
 }
 
 const DEFAULT_SETTINGS: WhatsappSettings = {
@@ -38,6 +52,8 @@ const DEFAULT_SETTINGS: WhatsappSettings = {
   notifyOnSale: true,
   notifyOnPurchase: true,
   notifyOnWelcome: true,
+  notifyOnPayment: true,
+  notifyOnEveryActivity: false,
 };
 
 /** Read the WhatsApp settings of a business, falling back to the defaults. */
@@ -57,6 +73,9 @@ export async function getWhatsappSettings(
     notifyOnSale: stored.notifyOnSale ?? DEFAULT_SETTINGS.notifyOnSale,
     notifyOnPurchase: stored.notifyOnPurchase ?? DEFAULT_SETTINGS.notifyOnPurchase,
     notifyOnWelcome: stored.notifyOnWelcome ?? DEFAULT_SETTINGS.notifyOnWelcome,
+    notifyOnPayment: stored.notifyOnPayment ?? DEFAULT_SETTINGS.notifyOnPayment,
+    notifyOnEveryActivity:
+      stored.notifyOnEveryActivity ?? DEFAULT_SETTINGS.notifyOnEveryActivity,
   };
 }
 
@@ -78,6 +97,8 @@ export async function updateWhatsappSettings(
     notifyOnSale: changes.notifyOnSale ?? current.notifyOnSale,
     notifyOnPurchase: changes.notifyOnPurchase ?? current.notifyOnPurchase,
     notifyOnWelcome: changes.notifyOnWelcome ?? current.notifyOnWelcome,
+    notifyOnPayment: changes.notifyOnPayment ?? current.notifyOnPayment,
+    notifyOnEveryActivity: changes.notifyOnEveryActivity ?? current.notifyOnEveryActivity,
   };
 
   await BusinessModel.updateOne(
@@ -90,7 +111,7 @@ export async function updateWhatsappSettings(
 
 interface QueueInput {
   businessId: string;
-  kind: 'sale_receipt' | 'purchase_receipt' | 'welcome';
+  kind: WhatsappMessageKind;
   counterpartyType: 'customer' | 'supplier';
   counterpartyId: string;
   counterpartyName: string;
@@ -326,10 +347,190 @@ export async function queueWelcome(
   );
 }
 
+export interface QueuePaymentReceiptInput {
+  businessId: string;
+  /** The name of the business, shown at the top of the message. */
+  businessName: string;
+  counterpartyType: 'customer' | 'supplier';
+  counterpartyId: string;
+  counterpartyName: string;
+  counterpartyPhone: string;
+  counterpartyLocale: Locale | null;
+  paymentId: string;
+  paymentNumber: string;
+  businessDate: Date;
+  amountMinor: number;
+  /** The balance left after this payment. */
+  balanceMinor: number;
+  /** True when the business received the money, false when it paid it out. */
+  received: boolean;
+}
+
+/**
+ * Queue the message for a payment.
+ *
+ * The message is written inside the same transaction as the payment, so a
+ * payment that is never posted never produces a message.
+ */
+export async function queuePaymentReceipt(
+  input: QueuePaymentReceiptInput,
+  session?: ClientSession,
+): Promise<void> {
+  const settings = await getWhatsappSettings(input.businessId, session);
+
+  if (!settings.enabled || !settings.notifyOnPayment) {
+    return;
+  }
+
+  const phone = normalizePhone(input.counterpartyPhone);
+
+  if (!phone) {
+    return;
+  }
+
+  const locale = input.counterpartyLocale ?? settings.locale;
+
+  const facts: PaymentReceiptFacts = {
+    businessName: input.businessName,
+    counterpartyName: input.counterpartyName,
+    paymentNumber: input.paymentNumber,
+    businessDate: input.businessDate.toISOString().slice(0, 10),
+    amountMinor: input.amountMinor,
+    balanceMinor: input.balanceMinor,
+    received: input.received,
+  };
+
+  await queueMessage(
+    {
+      businessId: input.businessId,
+      kind: 'payment_receipt',
+      counterpartyType: input.counterpartyType,
+      counterpartyId: input.counterpartyId,
+      counterpartyName: input.counterpartyName,
+      toPhone: phone,
+      locale,
+      body: renderPaymentReceipt(facts, locale),
+      sourceType: input.received ? 'customer_payment' : 'supplier_payment',
+      sourceDocumentId: input.paymentId,
+    },
+    session,
+  );
+}
+
+export interface QueueAccountStatementInput {
+  businessId: string;
+  counterpartyType: 'customer' | 'supplier';
+  counterpartyId: string;
+  counterpartyName: string;
+  counterpartyPhone: string;
+  counterpartyLocale: Locale | null;
+  businessName: string;
+  from: string;
+  to: string;
+  openingBalanceMinor: number;
+  totalDebitMinor: number;
+  totalCreditMinor: number;
+  closingBalanceMinor: number;
+  lines: StatementLine[];
+}
+
+export type QueueAccountActivityInput = QueueAccountStatementInput;
+
+/**
+ * Queue the full account activity for a customer or a supplier.
+ *
+ * This is the message a merchant shares by hand. It is always queued, even
+ * when the automatic notifications are switched off, because the merchant
+ * asked for it.
+ */
+export async function queueAccountStatement(
+  input: QueueAccountStatementInput,
+  session?: ClientSession,
+): Promise<string | null> {
+  const settings = await getWhatsappSettings(input.businessId, session);
+
+  const phone = normalizePhone(input.counterpartyPhone);
+
+  if (!phone) {
+    return null;
+  }
+
+  const locale = input.counterpartyLocale ?? settings.locale;
+
+  const facts: AccountStatementFacts = {
+    businessName: input.businessName,
+    counterpartyName: input.counterpartyName,
+    isCustomer: input.counterpartyType === 'customer',
+    from: input.from,
+    to: input.to,
+    openingBalanceMinor: input.openingBalanceMinor,
+    totalDebitMinor: input.totalDebitMinor,
+    totalCreditMinor: input.totalCreditMinor,
+    closingBalanceMinor: input.closingBalanceMinor,
+    lines: input.lines,
+  };
+
+  return queueMessage(
+    {
+      businessId: input.businessId,
+      kind: 'account_statement',
+      counterpartyType: input.counterpartyType,
+      counterpartyId: input.counterpartyId,
+      counterpartyName: input.counterpartyName,
+      toPhone: phone,
+      locale,
+      body: renderAccountStatement(facts, locale),
+      sourceType: 'account_statement',
+      sourceDocumentId: input.counterpartyId,
+    },
+    session,
+  );
+}
+
+/**
+ * Queue the account activity of a contact after a transaction.
+ *
+ * This runs only when the merchant asked for every activity to be reported.
+ * The statement covers the activity of the day of the transaction, so the
+ * message shows what changed without repeating the whole history.
+ */
+export async function queueAccountActivity(
+  input: QueueAccountActivityInput,
+  session?: ClientSession,
+): Promise<string | null> {
+  const settings = await getWhatsappSettings(input.businessId, session);
+
+  if (!settings.enabled || !settings.notifyOnEveryActivity) {
+    return null;
+  }
+
+  return queueAccountStatement(
+    {
+      businessId: input.businessId,
+      counterpartyType: input.counterpartyType,
+      counterpartyId: input.counterpartyId,
+      counterpartyName: input.counterpartyName,
+      counterpartyPhone: input.counterpartyPhone,
+      counterpartyLocale: input.counterpartyLocale,
+      businessName: input.businessName,
+      from: input.from,
+      to: input.to,
+      openingBalanceMinor: input.openingBalanceMinor,
+      totalDebitMinor: input.totalDebitMinor,
+      totalCreditMinor: input.totalCreditMinor,
+      closingBalanceMinor: input.closingBalanceMinor,
+      lines: input.lines,
+    },
+    session,
+  );
+}
+
 export interface WhatsappMessageView {
   id: string;
-  kind: 'sale_receipt' | 'purchase_receipt' | 'welcome';
+  kind: WhatsappMessageKind;
   counterpartyType: 'customer' | 'supplier';
+  /** The id of the customer or the supplier the message is about. */
+  counterpartyId: string;
   counterpartyName: string;
   toPhone: string;
   locale: Locale;
@@ -348,7 +549,7 @@ export interface ListWhatsappMessagesOptions {
   page: number;
   limit: number;
   status: 'queued' | 'sent' | 'delivered' | 'failed' | 'skipped' | 'all';
-  kind?: 'sale_receipt' | 'purchase_receipt' | 'welcome';
+  kind?: WhatsappMessageKind;
 }
 
 /**
@@ -378,8 +579,9 @@ export async function listWhatsappMessages(
       .lean<
         Array<{
           _id: unknown;
-          kind: 'sale_receipt' | 'purchase_receipt' | 'welcome';
+          kind: WhatsappMessageKind;
           counterpartyType: 'customer' | 'supplier';
+          counterpartyId: unknown;
           counterpartyName: string;
           toPhone: string;
           locale: Locale;
@@ -401,6 +603,7 @@ export async function listWhatsappMessages(
       id: String(row._id),
       kind: row.kind,
       counterpartyType: row.counterpartyType,
+      counterpartyId: String(row.counterpartyId),
       counterpartyName: row.counterpartyName,
       toPhone: row.toPhone,
       locale: row.locale,
@@ -487,6 +690,7 @@ export async function deliverMessage(messageId: string): Promise<DeliverResult> 
       to: message.toPhone,
       body: message.body,
       reference: `${message.sourceType}:${String(message.sourceDocumentId)}:${message.kind}`,
+      kind: message.kind,
     });
 
     if (result.ok) {
@@ -498,6 +702,7 @@ export async function deliverMessage(messageId: string): Promise<DeliverResult> 
             sentAt: new Date(),
             providerMessageId: result.providerMessageId ?? null,
             lastError: null,
+            claimedAt: null,
           },
           $inc: { attempts: 1 },
         },
@@ -508,7 +713,14 @@ export async function deliverMessage(messageId: string): Promise<DeliverResult> 
 
     await WhatsappMessageModel.updateOne(
       { _id: message._id },
-      { $set: { status: 'failed', lastError: result.error ?? 'The message could not be sent.' }, $inc: { attempts: 1 } },
+      {
+        $set: {
+          status: 'failed',
+          lastError: result.error ?? 'The message could not be sent.',
+          claimedAt: null,
+        },
+        $inc: { attempts: 1 },
+      },
     );
 
     return { messageId, status: 'failed', error: result.error ?? 'The message could not be sent.' };

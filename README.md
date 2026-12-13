@@ -1,5 +1,68 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## WhatsApp messaging
+
+Messages are queued in the same transaction as the business event that caused
+them, so a receipt is never sent for a sale that was rolled back. Delivery
+happens outside the transaction through a provider.
+
+### Setting up the provider
+
+The Meta WhatsApp Cloud API is used when the deployment is configured. Without
+those variables the messages are still queued and shown in the message log, so
+the whole flow stays testable without a provider account.
+
+1. Create a Meta Business account and a WhatsApp business phone number.
+2. Get a permanent access token from the Meta Business app.
+3. Copy the env values into `.env.local`:
+
+```bash
+WHATSAPP_PROVIDER_API_KEY=<the permanent access token>
+WHATSAPP_FROM_NUMBER=<the WhatsApp business phone number id>
+WHATSAPP_API_VERSION=v21.0
+```
+
+4. Restart the server. The provider is picked up automatically, so no code
+   changes are needed.
+
+### Templates
+
+Business-initiated messages need an approved template. The template name for
+each kind of message is configured separately, and a kind with no template
+name is sent as plain text, which Meta only allows inside the customer
+service window.
+
+```bash
+WHATSAPP_TEMPLATE_SALE_RECEIPT=
+WHATSAPP_TEMPLATE_PURCHASE_RECEIPT=
+WHATSAPP_TEMPLATE_WELCOME=
+WHATSAPP_TEMPLATE_PAYMENT_RECEIPT=
+WHATSAPP_TEMPLATE_ACCOUNT_STATEMENT=
+```
+
+### Delivering the queue
+
+Queued messages are delivered by the dispatcher. Call it from a scheduler with
+the shared secret, and it sends the messages that are waiting:
+
+```bash
+curl -X POST https://your-app.example.com/api/whatsapp/dispatch \
+  -H "Authorization: Bearer $WHATSAPP_DISPATCH_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"limit": 25}'
+```
+
+Set the secret before enabling the route:
+
+```bash
+WHATSAPP_DISPATCH_SECRET=<a long random value>
+```
+
+The dispatcher claims a message before sending it, so two schedulers running
+at the same time never send the same message twice. A message that was claimed
+but never finished is taken back after ten minutes. A message that fails five
+times is left for a manual retry from the message log.
+
 ## Getting Started
 
 First, run the development server:
