@@ -63,6 +63,14 @@ at the same time never send the same message twice. A message that was claimed
 but never finished is taken back after ten minutes. A message that fails five
 times is left for a manual retry from the message log.
 
+### Cron schedule
+
+`vercel.json` registers a cron for `/api/whatsapp/dispatch`. The schedule in
+that file must stay within the plan limit of the Vercel account, so the
+committed value is `0 * * * *` (hourly). A Hobby account rejects any schedule
+that runs more than once per day. Move the schedule to `*/5 * * * *` only
+after upgrading to a plan that allows it.
+
 ## Getting Started
 
 First, run the development server:
