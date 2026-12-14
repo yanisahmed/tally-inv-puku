@@ -1,0 +1,245 @@
+
+> tally-inv-puku@0.1.0 dev
+> next dev -p 3210
+
+▲ Next.js 16.5.0 (Turbopack)
+- Local:         http://localhost:3210
+- Network:       http://192.168.0.105:3210
+- Environments: .env.local
+✓ Ready in 417ms
+✓ Running next.config.ts took 34ms
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+
+  To migrate automatically, run:
+  npx @next/codemod@canary middleware-to-proxy .
+
+  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+- Cache Components enabled
+- Partial Prefetching enabled
+
+ POST /api/auth/register 201 in 3.6s (next.js: 340ms, application-code: 3.3s)
+ PATCH /api/whatsapp/settings 200 in 396ms (next.js: 84ms, application-code: 312ms)
+ GET /api/whatsapp/settings 200 in 207ms (next.js: 3ms, application-code: 204ms)
+ GET /customers/new 200 in 1829ms (next.js: 892ms, proxy.ts: 170ms, application-code: 767ms)
+ POST /api/customers 201 in 635ms (next.js: 88ms, application-code: 547ms)
+ GET /customers/6b1799029a0c47baf48bab02 200 in 1180ms (next.js: 111ms, proxy.ts: 11ms, generate-params: 707ms, application-code: 351ms)
+ GET /customers/6b1799029a0c47baf48bab02 200 in 278ms (next.js: 16ms, proxy.ts: 9ms, generate-params: 12ms, application-code: 241ms)
+ GET /api/customers 200 in 307ms (next.js: 3ms, application-code: 304ms)
+ GET /api/whatsapp/messages?kind=welcome 200 in 275ms (next.js: 65ms, application-code: 210ms)
+ GET /api/customers/6b1799029a0c47baf48bab02/ledger 200 in 924ms
+ GET /api/customers/6b1799029a0c47baf48bab02/sales 200 in 682ms
+ GET /products/new 200 in 385ms (next.js: 59ms, proxy.ts: 8ms, application-code: 319ms)
+ GET /api/categories?status=all&limit=100 200 in 320ms (next.js: 73ms, application-code: 247ms)
+ POST /api/products 201 in 454ms (next.js: 66ms, application-code: 389ms)
+ GET /api/products 200 in 230ms (next.js: 4ms, application-code: 227ms)
+ POST /api/suppliers 201 in 592ms (next.js: 70ms, application-code: 521ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/purchases 201 in 1275ms (next.js: 76ms, application-code: 1199ms)
+ GET /sales/new 200 in 458ms (next.js: 92ms, proxy.ts: 6ms, application-code: 360ms)
+ GET /api/products?limit=25&search= 200 in 21ms (next.js: 4ms, application-code: 17ms)
+ GET /api/customers?limit=50 200 in 206ms (next.js: 1.9ms, application-code: 204ms)
+ GET /api/products?limit=25&search= 200 in 219ms (next.js: 2ms, application-code: 216ms)
+ GET /api/whatsapp/messages?kind=sale_receipt 200 in 214ms (next.js: 3ms, application-code: 212ms)
+ GET /api/products?limit=25&search=Rice%205kg 200 in 214ms (next.js: 3ms, application-code: 212ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/sales 201 in 1423ms (next.js: 69ms, application-code: 1354ms)
+ GET /api/whatsapp/messages?kind=sale_receipt 200 in 227ms (next.js: 3ms, application-code: 224ms)
+ GET /sales/new 200 in 348ms (next.js: 10ms, proxy.ts: 10ms, application-code: 328ms)
+ GET /api/customers?limit=50 200 in 193ms (next.js: 3ms, application-code: 190ms)
+ GET /api/products?limit=25&search= 200 in 223ms (next.js: 3ms, application-code: 220ms)
+ GET /api/products?limit=25&search=Rice%205kg 200 in 235ms (next.js: 3ms, application-code: 232ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/sales 201 in 1229ms (next.js: 2ms, application-code: 1227ms)
+ GET /api/whatsapp/messages?kind=sale_receipt 200 in 218ms (next.js: 2ms, application-code: 215ms)
+ GET /customers/6b1799029a0c47baf48bab02 200 in 391ms (next.js: 21ms, proxy.ts: 8ms, generate-params: 15ms, application-code: 347ms)
+ GET /api/customers/6b1799029a0c47baf48bab02/sales 200 in 214ms (next.js: 18ms, application-code: 196ms)
+ GET /api/customers/6b1799029a0c47baf48bab02/ledger 200 in 309ms (next.js: 17ms, application-code: 292ms)
+ GET /api/customers/6b1799029a0c47baf48bab02/sales 200 in 239ms (next.js: 15ms, application-code: 224ms)
+ GET /api/customers/6b1799029a0c47baf48bab02/ledger 200 in 278ms (next.js: 13ms, application-code: 265ms)
+ POST /api/auth/register 201 in 718ms (next.js: 2ms, application-code: 716ms)
+ GET /api/customers 200 in 218ms (next.js: 1.6ms, application-code: 216ms)
+ POST /api/auth/register 201 in 1012ms (next.js: 1.9ms, application-code: 1010ms)
+ POST /api/customers 201 in 466ms (next.js: 1.9ms, application-code: 464ms)
+ POST /api/products 201 in 609ms (next.js: 1.9ms, application-code: 607ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/sales 201 in 1523ms (next.js: 2ms, application-code: 1521ms)
+ GET /api/customers/6b17995b9a0c47baf48bab23/sales 200 in 227ms (next.js: 19ms, application-code: 208ms)
+ GET /api/customers/6b17995b9a0c47baf48bab23/ledger 200 in 270ms (next.js: 12ms, application-code: 258ms)
+ POST /api/auth/register 201 in 437ms (next.js: 1.7ms, application-code: 435ms)
+ PATCH /api/whatsapp/settings 200 in 273ms (next.js: 2ms, application-code: 270ms)
+ GET /api/whatsapp/settings 200 in 220ms (next.js: 2ms, application-code: 218ms)
+ GET /customers/new 200 in 334ms (next.js: 16ms, proxy.ts: 9ms, application-code: 308ms)
+ POST /api/customers 201 in 510ms (next.js: 1.7ms, application-code: 508ms)
+ GET /customers/6b1799719a0c47baf48bab31 200 in 410ms (next.js: 14ms, proxy.ts: 10ms, generate-params: 12ms, application-code: 375ms)
+ GET /customers/6b1799719a0c47baf48bab31 200 in 340ms (next.js: 14ms, proxy.ts: 6ms, generate-params: 0.1ms, application-code: 320ms)
+ GET /api/customers/6b1799719a0c47baf48bab31/sales 200 in 588ms (next.js: 15ms, application-code: 572ms)
+ GET /api/customers/6b1799719a0c47baf48bab31/ledger 200 in 616ms (next.js: 15ms, application-code: 601ms)
+ GET /api/customers 200 in 209ms (next.js: 3ms, application-code: 207ms)
+ GET /api/whatsapp/messages?kind=welcome 200 in 213ms (next.js: 2ms, application-code: 211ms)
+ GET /products/new 200 in 329ms (next.js: 16ms, proxy.ts: 7ms, application-code: 305ms)
+ GET /api/categories?status=all&limit=100 200 in 243ms (next.js: 2ms, application-code: 240ms)
+ POST /api/products 201 in 361ms (next.js: 1.7ms, application-code: 360ms)
+ GET /api/products 200 in 225ms (next.js: 1.9ms, application-code: 223ms)
+ POST /api/suppliers 201 in 520ms (next.js: 2ms, application-code: 518ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/purchases 201 in 1347ms (next.js: 2ms, application-code: 1345ms)
+ GET /sales/new 200 in 327ms (next.js: 10ms, proxy.ts: 8ms, application-code: 309ms)
+ GET /api/products?limit=25&search= 200 in 14ms (next.js: 3ms, application-code: 11ms)
+ GET /api/customers?limit=50 200 in 471ms (next.js: 2ms, application-code: 469ms)
+ GET /api/products?limit=25&search= 200 in 482ms (next.js: 2ms, application-code: 479ms)
+ GET /api/whatsapp/messages?kind=sale_receipt 200 in 211ms (next.js: 2ms, application-code: 209ms)
+ GET /api/products?limit=25&search=Rice%205kg 200 in 212ms (next.js: 3ms, application-code: 209ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/sales 201 in 1402ms (next.js: 4ms, application-code: 1398ms)
+ GET /api/whatsapp/messages?kind=sale_receipt 200 in 226ms (next.js: 3ms, application-code: 223ms)
+ GET /sales/new 200 in 363ms (next.js: 12ms, proxy.ts: 11ms, application-code: 340ms)
+ GET /api/customers?limit=50 200 in 210ms (next.js: 1.8ms, application-code: 208ms)
+ GET /api/products?limit=25&search= 200 in 221ms (next.js: 2ms, application-code: 218ms)
+ GET /api/products?limit=25&search=Rice%205kg 200 in 220ms (next.js: 3ms, application-code: 217ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/sales 201 in 1059ms (next.js: 2ms, application-code: 1056ms)
+ GET /api/whatsapp/messages?kind=sale_receipt 200 in 221ms (next.js: 3ms, application-code: 218ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/sales 201 in 1268ms (next.js: 3ms, application-code: 1265ms)
+ GET /customers/6b1799719a0c47baf48bab31 200 in 398ms (next.js: 14ms, proxy.ts: 6ms, generate-params: 15ms, application-code: 363ms)
+ GET /api/customers/6b1799719a0c47baf48bab31/sales 200 in 242ms (next.js: 12ms, application-code: 229ms)
+ GET /api/customers/6b1799719a0c47baf48bab31/ledger 200 in 356ms (next.js: 16ms, application-code: 340ms)
+ GET /api/customers/6b1799719a0c47baf48bab31/sales 200 in 270ms (next.js: 13ms, application-code: 256ms)
+ GET /api/customers/6b1799719a0c47baf48bab31/ledger 200 in 301ms (next.js: 13ms, application-code: 287ms)
+ GET /api/products?limit=25&search= 200 in 12ms (next.js: 3ms, application-code: 9ms)
+ GET /api/customers?limit=50 200 in 14ms (next.js: 3ms, application-code: 11ms)
+ GET /sales/new?customerId=6b1799719a0c47baf48bab31 200 in 271ms (next.js: 9ms, proxy.ts: 9ms, application-code: 253ms)
+ GET /api/products?limit=25&search= 200 in 213ms (next.js: 1.5ms, application-code: 211ms)
+ GET /api/customers?limit=50 200 in 229ms (next.js: 2ms, application-code: 226ms)
+ GET /settings 200 in 436ms (next.js: 83ms, proxy.ts: 7ms, application-code: 346ms)
+ GET /api/whatsapp/settings 200 in 16ms (next.js: 3ms, application-code: 13ms)
+ GET /api/whatsapp/settings 200 in 204ms (next.js: 1.9ms, application-code: 202ms)
+ GET /api/whatsapp/messages?limit=50 200 in 198ms (next.js: 1.7ms, application-code: 196ms)
+ POST /api/auth/register 201 in 449ms (next.js: 1.9ms, application-code: 447ms)
+ PATCH /api/whatsapp/settings 200 in 259ms (next.js: 2.0ms, application-code: 257ms)
+ GET /api/whatsapp/settings 200 in 213ms (next.js: 2ms, application-code: 210ms)
+ GET /customers/new 200 in 336ms (next.js: 9ms, proxy.ts: 7ms, application-code: 320ms)
+ POST /api/customers 201 in 792ms (next.js: 2ms, application-code: 790ms)
+ GET /customers/6b1799a59a0c47baf48bab54 200 in 329ms (next.js: 18ms, proxy.ts: 5ms, generate-params: 13ms, application-code: 293ms)
+ GET /customers/6b1799a59a0c47baf48bab54 200 in 251ms (next.js: 8ms, proxy.ts: 4ms, generate-params: 0.1ms, application-code: 239ms)
+ GET /api/customers/6b1799a59a0c47baf48bab54/sales 200 in 237ms (next.js: 15ms, application-code: 222ms)
+ GET /api/customers/6b1799a59a0c47baf48bab54/ledger 200 in 304ms (next.js: 14ms, application-code: 290ms)
+ GET /api/customers 200 in 208ms (next.js: 1.9ms, application-code: 206ms)
+ GET /api/whatsapp/messages?kind=welcome 200 in 210ms (next.js: 2ms, application-code: 208ms)
+ GET /products/new 200 in 323ms (next.js: 8ms, proxy.ts: 5ms, application-code: 309ms)
+ GET /api/categories?status=all&limit=100 200 in 259ms (next.js: 2ms, application-code: 257ms)
+ POST /api/products 201 in 373ms (next.js: 2ms, application-code: 370ms)
+ GET /api/products 200 in 228ms (next.js: 2ms, application-code: 226ms)
+ POST /api/suppliers 201 in 540ms (next.js: 2ms, application-code: 537ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/purchases 201 in 1086ms (next.js: 3ms, application-code: 1083ms)
+ GET /sales/new 200 in 340ms (next.js: 33ms, proxy.ts: 7ms, application-code: 300ms)
+ GET /api/products?limit=25&search= 200 in 14ms (next.js: 4ms, application-code: 10ms)
+ GET /api/products?limit=25&search= 200 in 208ms (next.js: 1.7ms, application-code: 206ms)
+ GET /api/customers?limit=50 200 in 224ms (next.js: 2ms, application-code: 222ms)
+ GET /api/whatsapp/messages?kind=sale_receipt 200 in 213ms (next.js: 2ms, application-code: 210ms)
+ GET /api/products?limit=25&search=Rice%205kg 200 in 224ms (next.js: 2ms, application-code: 222ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/sales 201 in 1284ms (next.js: 3ms, application-code: 1281ms)
+ GET /api/whatsapp/messages?kind=sale_receipt 200 in 210ms (next.js: 2ms, application-code: 207ms)
+ GET /sales/new 200 in 340ms (next.js: 12ms, proxy.ts: 7ms, application-code: 321ms)
+ GET /api/products?limit=25&search= 200 in 224ms (next.js: 2ms, application-code: 222ms)
+ GET /api/customers?limit=50 200 in 217ms (next.js: 1.8ms, application-code: 215ms)
+ GET /api/products?limit=25&search=Rice%205kg 200 in 206ms (next.js: 3ms, application-code: 204ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/sales 201 in 888ms (next.js: 3ms, application-code: 885ms)
+ GET /api/whatsapp/messages?kind=sale_receipt 200 in 210ms (next.js: 3ms, application-code: 207ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/sales 201 in 1143ms (next.js: 2ms, application-code: 1141ms)
+ GET /customers/6b1799a59a0c47baf48bab54 200 in 378ms (next.js: 26ms, proxy.ts: 8ms, generate-params: 14ms, application-code: 330ms)
+ GET /api/customers/6b1799a59a0c47baf48bab54/sales 200 in 239ms (next.js: 11ms, application-code: 228ms)
+ GET /api/customers/6b1799a59a0c47baf48bab54/ledger 200 in 269ms (next.js: 12ms, application-code: 258ms)
+ GET /api/customers/6b1799a59a0c47baf48bab54/sales 200 in 247ms (next.js: 12ms, application-code: 235ms)
+ GET /api/customers/6b1799a59a0c47baf48bab54/ledger 200 in 261ms (next.js: 12ms, application-code: 249ms)
+ POST /api/auth/register 201 in 421ms (next.js: 1.7ms, application-code: 419ms)
+ POST /api/customers 201 in 442ms (next.js: 1.9ms, application-code: 441ms)
+ POST /api/products 201 in 546ms (next.js: 2ms, application-code: 544ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/sales 201 in 1170ms (next.js: 2ms, application-code: 1168ms)
+ GET /customers/6b1799ed9a0c47baf48bab77 200 in 331ms (next.js: 10ms, proxy.ts: 5ms, generate-params: 10ms, application-code: 305ms)
+ GET /api/customers/6b1799ed9a0c47baf48bab77/sales 200 in 222ms (next.js: 13ms, application-code: 209ms)
+ GET /api/customers/6b1799ed9a0c47baf48bab77/ledger 200 in 273ms (next.js: 15ms, application-code: 259ms)
+ POST /api/auth/register 201 in 452ms (next.js: 1.6ms, application-code: 450ms)
+ PATCH /api/whatsapp/settings 200 in 256ms (next.js: 2ms, application-code: 254ms)
+ GET /api/whatsapp/settings 200 in 210ms (next.js: 1.9ms, application-code: 208ms)
+ GET /customers/new 200 in 345ms (next.js: 16ms, proxy.ts: 5ms, application-code: 324ms)
+ POST /api/customers 201 in 529ms (next.js: 2ms, application-code: 526ms)
+ GET /customers/6b1799fd9a0c47baf48bab85 200 in 326ms (next.js: 14ms, proxy.ts: 9ms, generate-params: 13ms, application-code: 290ms)
+ GET /customers/6b1799fd9a0c47baf48bab85 200 in 267ms (next.js: 9ms, proxy.ts: 4ms, generate-params: 0.1ms, application-code: 254ms)
+ GET /api/customers/6b1799fd9a0c47baf48bab85/sales 200 in 227ms (next.js: 14ms, application-code: 213ms)
+ GET /api/customers/6b1799fd9a0c47baf48bab85/ledger 200 in 287ms (next.js: 16ms, application-code: 271ms)
+ GET /api/customers 200 in 205ms (next.js: 2ms, application-code: 203ms)
+ GET /api/whatsapp/messages?kind=welcome 200 in 203ms (next.js: 1.9ms, application-code: 201ms)
+ GET /products/new 200 in 339ms (next.js: 16ms, proxy.ts: 5ms, application-code: 318ms)
+ GET /api/categories?status=all&limit=100 200 in 245ms (next.js: 3ms, application-code: 243ms)
+ POST /api/products 201 in 368ms (next.js: 2ms, application-code: 366ms)
+ GET /api/products 200 in 208ms (next.js: 2ms, application-code: 206ms)
+ POST /api/suppliers 201 in 779ms (next.js: 2ms, application-code: 777ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/purchases 201 in 1347ms (next.js: 3ms, application-code: 1344ms)
+ GET /sales/new 200 in 380ms (next.js: 10ms, proxy.ts: 6ms, application-code: 364ms)
+ GET /api/products?limit=25&search= 200 in 12ms (next.js: 4ms, application-code: 8ms)
+ GET /api/products?limit=25&search= 200 in 206ms (next.js: 3ms, application-code: 203ms)
+ GET /api/customers?limit=50 200 in 592ms (next.js: 2ms, application-code: 590ms)
+ GET /api/whatsapp/messages?kind=sale_receipt 200 in 200ms (next.js: 3ms, application-code: 198ms)
+ GET /api/products?limit=25&search=Rice%205kg 200 in 218ms (next.js: 3ms, application-code: 216ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/sales 201 in 1318ms (next.js: 2ms, application-code: 1316ms)
+ GET /api/whatsapp/messages?kind=sale_receipt 200 in 213ms (next.js: 2ms, application-code: 211ms)
+ GET /sales/new 200 in 344ms (next.js: 9ms, proxy.ts: 6ms, application-code: 330ms)
+ GET /api/products?limit=25&search= 200 in 9ms (next.js: 3ms, application-code: 6ms)
+ GET /api/products?limit=25&search= 200 in 187ms (next.js: 2ms, application-code: 185ms)
+ GET /api/customers?limit=50 200 in 494ms (next.js: 2.0ms, application-code: 492ms)
+ GET /api/products?limit=25&search=Rice%205kg 200 in 215ms (next.js: 1.3ms, application-code: 214ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/sales 201 in 936ms (next.js: 2ms, application-code: 934ms)
+ GET /api/whatsapp/messages?kind=sale_receipt 200 in 212ms (next.js: 3ms, application-code: 210ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/sales 201 in 1249ms (next.js: 2ms, application-code: 1247ms)
+ GET /customers/6b1799fd9a0c47baf48bab85 200 in 342ms (next.js: 12ms, proxy.ts: 7ms, generate-params: 13ms, application-code: 310ms)
+ GET /api/customers/6b1799fd9a0c47baf48bab85/sales 200 in 230ms (next.js: 14ms, application-code: 216ms)
+ GET /api/customers/6b1799fd9a0c47baf48bab85/ledger 200 in 299ms (next.js: 10ms, application-code: 288ms)
+ GET /api/customers/6b1799fd9a0c47baf48bab85/sales 200 in 222ms (next.js: 12ms, application-code: 210ms)
+ GET /api/customers/6b1799fd9a0c47baf48bab85/ledger 200 in 296ms (next.js: 12ms, application-code: 284ms)
+ GET /sales/6b179a0d9a0c47baf48bab94 200 in 1787ms (next.js: 808ms, proxy.ts: 5ms, generate-params: 701ms, application-code: 272ms)
+ GET /api/sales/6b179a0d9a0c47baf48bab94 200 in 1152ms (next.js: 1002ms, application-code: 150ms)
+ GET /settings 200 in 331ms (next.js: 16ms, proxy.ts: 5ms, application-code: 310ms)
+ GET /api/whatsapp/settings 200 in 13ms (next.js: 3ms, application-code: 9ms)
+ GET /api/whatsapp/messages?limit=50 200 in 249ms (next.js: 2ms, application-code: 247ms)
+ GET /api/whatsapp/settings 200 in 264ms (next.js: 1.1ms, application-code: 263ms)
+ POST /api/auth/register 201 in 446ms (next.js: 1.9ms, application-code: 444ms)
+ POST /api/customers 201 in 479ms (next.js: 2ms, application-code: 477ms)
+ POST /api/products 201 in 577ms (next.js: 3ms, application-code: 574ms)
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+(node:23468) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+ POST /api/sales 201 in 1537ms (next.js: 3ms, application-code: 1534ms)
+ GET /customers/6b179a3b9a0c47baf48baba8 200 in 387ms (next.js: 26ms, proxy.ts: 7ms, generate-params: 13ms, application-code: 340ms)
+ GET /api/customers/6b179a3b9a0c47baf48baba8/sales 200 in 225ms (next.js: 17ms, application-code: 208ms)
+ GET /api/customers/6b179a3b9a0c47baf48baba8/ledger 200 in 285ms (next.js: 13ms, application-code: 272ms)
+ GET /sales/6b179a3c9a0c47baf48babae 200 in 425ms (next.js: 58ms, proxy.ts: 8ms, generate-params: 15ms, application-code: 345ms)
+ GET /api/sales/6b179a3c9a0c47baf48babae 200 in 375ms (next.js: 13ms, application-code: 361ms)
+✓ Compiled in 193ms
+[?25h
